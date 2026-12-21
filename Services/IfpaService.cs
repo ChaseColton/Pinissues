@@ -14,7 +14,6 @@ public class IfpaService
     public async Task<List<IfpaPlayerRanking>> GetRankings()
     {
         var apiKey = _config["Ifpa:ApiKey"];
-        //apiKey = "";
         var response =
             await _http.GetFromJsonAsync<IfpaRankingsResponse>(
                 $"rankings?api_key={apiKey}&items_per_page=50");
