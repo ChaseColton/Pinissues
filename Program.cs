@@ -1,4 +1,5 @@
 using Pinissues.Models;
+using Pinissues.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -7,7 +8,7 @@ builder.Services.AddControllersWithViews();
 
 // Add this line:
 builder.Services.AddHttpClient<IfpaService>();
-
+builder.Services.AddHttpClient<IfpaServiceCurrent>();
 
 var app = builder.Build();
 

@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Pinissues.Models;
+using Pinissues.Services;
 
 namespace Pinissues.Controllers
 {
@@ -7,10 +8,11 @@ namespace Pinissues.Controllers
     public class IfpaController : Controller
     {
         private readonly IfpaService _ifpa;
-
-        public IfpaController(IfpaService ifpa)
+        private readonly IfpaServiceCurrent _ifpaCurrent;
+        public IfpaController(IfpaService ifpa, IfpaServiceCurrent ifpaCurrent)
         {
             _ifpa = ifpa;
+            _ifpaCurrent = ifpaCurrent;
         }
 
 
@@ -18,6 +20,12 @@ namespace Pinissues.Controllers
         public async Task<List<IfpaPlayerRanking>> GetRankings()
         {
             return await _ifpa.GetRankings();
+        }
+
+        [HttpGet("region-rankings")]
+        public async Task<IfpaSeriesStandingsResponse> GetRegionRankings()
+        {
+            return await _ifpaCurrent.GetRegionRankings();
         }
     }
 }
