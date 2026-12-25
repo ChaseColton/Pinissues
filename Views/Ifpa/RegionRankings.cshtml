@@ -1,0 +1,96 @@
+﻿@{
+    ViewData["Title"] = "Region Rankings";
+}
+
+<h2>Iowa Rankings</h2>
+
+<div class="btn-group" role="group" aria-label="Player list filter" style="margin-bottom: 12px;">
+    <input type="radio" class="btn-check" name="listFilter" id="filterAll" value="all" autocomplete="off" checked>
+    <label class="btn btn-outline-primary" for="filterAll">Full List</label>
+
+    <input type="radio" class="btn-check" name="listFilter" id="filterCustom" value="custom" autocomplete="off">
+    <label class="btn btn-outline-primary" for="filterCustom">Time Out List</label>
+</div>
+
+<table id="regionTable" class="display" style="width:100%">
+    <thead>
+        <tr>
+            <th>Rank</th>
+            <th>Player</th>
+            <th>Points</th>
+            <th>Events</th>
+            <th>Wins</th>
+            <th>City</th>
+        </tr>
+    </thead>
+</table>
+
+@section Scripts {
+    <script>
+        $(function () {
+            // 1. Your custom player names (normalized to lowercase & trimmed)
+            const customPlayers = [
+                "Chase Colton",
+                "Matt Abbott",
+                "Jeremy Mobley",
+                "Paul Brockman",
+                "Layne Ristau"
+                //,
+                //"Alivia Haley",
+                //"Cody McQuiston"
+            ].map(name => name.toLowerCase().trim());
+
+            let activeFilter = 'all';
+
+            // 2. Custom DataTables filter
+            $.fn.dataTable.ext.search.push(function (settings, data) {
+                if (settings.nTable.id !== 'regionTable' || activeFilter === 'all') {
+                    return true;
+                }
+
+                // Column 1 is 'Player'
+                const playerName = (data[1] || '').toLowerCase().trim();
+                return customPlayers.includes(playerName);
+            });
+
+            // 3. Initialize DataTable
+            const table = $('#regionTable').DataTable({
+                ajax: {
+                    url: '@Url.Action("GetRegionRankingsData", "Ifpa")',
+                    dataSrc: '',
+                    error: function (xhr) {
+                        console.error("Ajax error:", xhr.responseText);
+                    }
+                },
+                columns: [
+                    { data: 'series_rank', defaultContent: '' },
+                    { data: 'player_name', defaultContent: '' },
+                    {
+                        data: 'wppr_points',
+                        defaultContent: '0.00',
+                        render: function (data, type) {
+                            if (type === 'display' && data != null) {
+                                return parseFloat(data).toFixed(2);
+                            }
+                            return data;
+                        }
+                    },
+                    { data: 'event_count', defaultContent: '0' },
+                    { data: 'win_count', defaultContent: '0' },
+                    { data: 'city', defaultContent: '' }
+                ],
+                order: [[0, 'asc']]
+            });
+
+            // 4. Toggle between 'all' and 'custom' and redraw immediately
+            $('input[name="listFilter"]').on('change', function () {
+                activeFilter = this.value;
+
+                // Show City (column index 5) only when viewing 'all'
+                table.column(5).visible(activeFilter === 'all');
+
+                table.draw();
+            });
+        });
+    </script>
+}

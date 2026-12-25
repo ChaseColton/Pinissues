@@ -17,15 +17,29 @@ namespace Pinissues.Controllers
 
 
         [HttpGet("rankings")]
-        public async Task<List<IfpaPlayerRanking>> GetRankings()
+        public async Task<IActionResult> GetRankings()
         {
-            return await _ifpa.GetRankings();
+            var rankings = await _ifpa.GetRankings();
+            return Ok(rankings);   // DataTables reads this JSON array
         }
 
+
+
+        // 1. Serves the HTML page (e.g., /ifpa/region-rankings)
         [HttpGet("region-rankings")]
-        public async Task<IfpaSeriesStandingsResponse> GetRegionRankings()
+        public IActionResult RegionRankings()
         {
-            return await _ifpaCurrent.GetRegionRankings();
+            return View("RegionRankings");
+        }
+
+        // 2. Serves the JSON array for DataTables AJAX
+        [HttpGet("region-rankings-data")]
+        public async Task<IActionResult> GetRegionRankingsData()
+        {
+            var response = await _ifpaCurrent.GetRegionRankings();
+
+            // DataTables expects a JSON array when dataSrc: '' is used
+            return Ok(response.Standings);
         }
     }
 }
