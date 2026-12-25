@@ -58,4 +58,45 @@ public class IfpaServiceCurrent
 
         return standings;
     }
+
+
+
+
+    public async Task<IfpaTournamentResultsResponse> GetTournamentResults(
+    int tournamentId,
+    CancellationToken cancellationToken = default)
+    {
+        string cacheKey = $"ifpa:tournament:results:{tournamentId}";
+        if (_cache.TryGetValue(cacheKey, out IfpaTournamentResultsResponse? cached) && cached is not null)
+        {
+            return cached;
+        }
+
+        string apiKey = _config["Ifpa:ApiKey"]
+            ?? throw new InvalidOperationException("IFPA API key is missing from configuration.");
+
+        var safePath = $"tournament/{tournamentId}/results";
+        var relativeUrl = $"{safePath}?api_key={Uri.EscapeDataString(apiKey)}";
+
+        using var response = await _http.GetAsync(relativeUrl, cancellationToken);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new HttpRequestException(
+                $"IFPA API request to '{safePath}' failed with status {(int)response.StatusCode} ({response.ReasonPhrase}).",
+                null,
+                response.StatusCode);
+        }
+
+        var results = await response.Content.ReadFromJsonAsync<IfpaTournamentResultsResponse>(cancellationToken: cancellationToken)
+            ?? throw new InvalidOperationException("Failed to deserialize IFPA tournament results response.");
+
+        // Completed tournament results rarely change; cache for 60 minutes
+        _cache.Set(cacheKey, results, TimeSpan.FromMinutes(60));
+
+        return results;
+    }
+
+
+
 }
