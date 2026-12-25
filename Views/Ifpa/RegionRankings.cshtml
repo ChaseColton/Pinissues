@@ -9,10 +9,10 @@
 
 <div class="d-flex flex-wrap align-items-center gap-3" style="margin-bottom: 12px;">
     <div class="btn-group" role="group" aria-label="Player list filter">
-        <input type="radio" class="btn-check" name="listFilter" id="filterAll" value="all" autocomplete="off" checked>
+        <input type="radio" class="btn-check" name="listFilter" id="filterAll" value="all" autocomplete="off">
         <label class="btn btn-outline-primary" for="filterAll">Full List</label>
 
-        <input type="radio" class="btn-check" name="listFilter" id="filterCustom" value="custom" autocomplete="off">
+        <input type="radio" class="btn-check" name="listFilter" id="filterCustom" value="custom" autocomplete="off" checked>
         <label class="btn btn-outline-primary" for="filterCustom">Time Out List</label>
     </div>
 
@@ -54,7 +54,8 @@
                 "David Praska"
             ].map(name => name.toLowerCase().trim());
 
-            let activeFilter = 'all';
+            // Default to the Time Out List
+            let activeFilter = 'custom';
 
             const playerCardBaseUrl = '@Url.Action("PlayerCard", "Ifpa", new { playerId = 0 })'.replace(/\/0$/, '');
             const playerDetailsBaseUrl = '@Url.Action("Player", "Ifpa", new { playerId = 0 })'.replace(/\/0$/, '');
@@ -131,7 +132,7 @@
                         }
                     },
                     { data: 'win_count', defaultContent: '0' },
-                    { data: 'city', defaultContent: '' }
+                    { data: 'city', defaultContent: '', visible: false }
                 ],
                 order: [[0, 'asc']]
             });

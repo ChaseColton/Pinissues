@@ -1,0 +1,138 @@
+﻿@model Pinissues.Models.MatchplayTournamentResultsViewModel
+
+@{
+    string displayTitle = !string.IsNullOrWhiteSpace(Model.Name)
+        ? Model.Name
+        : $"Match Play Tournament #{Model.TournamentId}";
+
+    string formattedType = Model.Type?.ToLowerInvariant() switch
+    {
+        "group_bracket" => "Group Bracket",
+        "group_matchplay" => "Group Match Play",
+        "golf" => "Golf",
+        null or "" => string.Empty,
+        _ => System.Globalization.CultureInfo.CurrentCulture.TextInfo
+                .ToTitleCase(Model.Type.Replace("_", " "))
+    };
+
+    string formattedStatus = Model.Status?.ToLowerInvariant() switch
+    {
+        "completed" => "Completed",
+        "started" => "In Progress",
+        "planned" => "Planned",
+        null or "" => string.Empty,
+        _ => System.Globalization.CultureInfo.CurrentCulture.TextInfo
+                .ToTitleCase(Model.Status.Replace("_", " "))
+    };
+
+    ViewData["Title"] = $"{displayTitle} Results";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h2>@displayTitle</h2>
+        <p class="text-muted mb-0">
+            @if (!string.IsNullOrWhiteSpace(Model.StartUtc))
+            {
+                <span>Date: <strong>@(Model.StartUtc.Length >= 10 ? Model.StartUtc[..10] : Model.StartUtc)</strong> | </span>
+            }
+            @if (!string.IsNullOrWhiteSpace(formattedType))
+            {
+                <span>Format: <strong>@formattedType</strong> | </span>
+            }
+            @if (!string.IsNullOrWhiteSpace(formattedStatus))
+            {
+                <span>Status: <strong>@formattedStatus</strong> | </span>
+            }
+            Players: <strong>@Model.Standings.Count</strong>
+        </p>
+    </div>
+
+
+
+    @{
+        string matchplayUrl = string.Join("/", "https://app.matchplay.events", "tournaments", Model.TournamentId);
+    }
+
+
+
+
+    <div class="d-flex gap-2">
+        <a href="@matchplayUrl"
+           target="_blank"
+           rel="noopener"
+           class="btn btn-outline-info">
+            View on Match Play
+        </a>
+
+
+        @if (ViewBag.IfpaPlayerId != null)
+        {
+            <a asp-controller="Ifpa"
+               asp-action="Player"
+               asp-route-playerId="@ViewBag.IfpaPlayerId"
+               asp-route-year="@ViewBag.Year"
+               class="btn btn-outline-secondary">
+                &larr; Back to Player
+            </a>
+        }
+        else
+        {
+            <a asp-controller="Ifpa" asp-action="RegionRankings" class="btn btn-outline-secondary">
+                &larr; Back to Rankings
+            </a>
+        }
+    </div>
+</div>
+
+@if (ViewBag.ErrorMessage != null)
+{
+    <div class="alert alert-warning" role="alert">@ViewBag.ErrorMessage</div>
+}
+
+<table id="mpTournamentResultsTable" class="display" style="width:100%">
+    <thead>
+        <tr>
+            <th>Pos</th>
+            <th>Player</th>
+            <th>Points</th>
+            <th>Games</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var row in Model.Standings)
+        {
+            <tr>
+                <td>@row.Position</td>
+                <td>
+                    @if (row.IfpaId is int ifpaId && ifpaId > 0)
+                    {
+                        <a asp-controller="Ifpa"
+                           asp-action="Player"
+                           asp-route-playerId="@ifpaId"
+                           asp-route-year="@ViewBag.Year">
+                            @row.PlayerName
+                        </a>
+                    }
+                    else
+                    {
+                        @row.PlayerName
+                    }
+                </td>
+                <td>@(row.Points?.ToString("0.##") ?? "-")</td>
+                <td>@(row.GamesPlayed?.ToString() ?? "-")</td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@section Scripts {
+    <script>
+        $(function () {
+            $('#mpTournamentResultsTable').DataTable({
+                pageLength: 25,
+                order: [[0, 'asc']]
+            });
+        });
+    </script>
+}

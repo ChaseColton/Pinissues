@@ -10,14 +10,19 @@ namespace Pinissues.Controllers
         private readonly IfpaService _ifpa;
         private readonly IfpaServiceCurrent _ifpaCurrent;
         private readonly IfpaPlayerCardService _ifpaPlayerCard;
+        private readonly MatchplayService _matchplay;
 
-        public IfpaController(IfpaService ifpa, IfpaServiceCurrent ifpaCurrent, IfpaPlayerCardService ifpaPlayerCard)
+        public IfpaController(
+            IfpaService ifpa,
+            IfpaServiceCurrent ifpaCurrent,
+            IfpaPlayerCardService ifpaPlayerCard,
+            MatchplayService matchplay)
         {
             _ifpa = ifpa;
             _ifpaCurrent = ifpaCurrent;
             _ifpaPlayerCard = ifpaPlayerCard;
+            _matchplay = matchplay;
         }
-
 
         [HttpGet("rankings")]
         public async Task<IActionResult> GetRankings()
@@ -26,9 +31,7 @@ namespace Pinissues.Controllers
             return Ok(rankings);   // DataTables reads this JSON array
         }
 
-
-
-        // 1. Serves the HTML page (e.g., /ifpa/region-rankings)
+        // 1. Serves the HTML page (e.g., /api/ifpa/region-rankings)
         [HttpGet("region-rankings")]
         public IActionResult RegionRankings()
         {
@@ -64,15 +67,12 @@ namespace Pinissues.Controllers
             }
         }
 
-
-
-
         [HttpGet("player-card/{playerId:int}")]
         public async Task<IActionResult> PlayerCard(
-        int playerId,
-        [FromQuery] string regionCode = "IA",
-        [FromQuery] int? year = null,
-        CancellationToken cancellationToken = default)
+            int playerId,
+            [FromQuery] string regionCode = "IA",
+            [FromQuery] int? year = null,
+            CancellationToken cancellationToken = default)
         {
             int targetYear = year ?? DateTime.UtcNow.Year;
             string normalizedRegion = string.IsNullOrWhiteSpace(regionCode)
@@ -95,8 +95,6 @@ namespace Pinissues.Controllers
                 });
             }
         }
-
-
 
         [HttpGet("tournament/{tournamentId:int}")]
         public async Task<IActionResult> Tournament(
@@ -129,8 +127,6 @@ namespace Pinissues.Controllers
             }
         }
 
-
-
         [HttpGet("player/{playerId:int}")]
         public async Task<IActionResult> Player(
             int playerId,
@@ -142,6 +138,14 @@ namespace Pinissues.Controllers
             try
             {
                 var details = await _ifpaCurrent.GetPlayerDetails(playerId, cancellationToken);
+
+                var profile = details.Player.FirstOrDefault();
+                if (int.TryParse(profile?.MatchplayEvents?.Id, out int mpUserId))
+                {
+                    ViewBag.MatchplayProfile = await _matchplay.GetUserProfile(mpUserId, cancellationToken);
+                    ViewBag.MatchplayTournaments = await _matchplay.GetUserTournaments(mpUserId, 25, cancellationToken);
+                }
+
                 return View("Player", details);
             }
             catch (HttpRequestException ex) when (
@@ -159,10 +163,31 @@ namespace Pinissues.Controllers
 
 
 
+        [HttpGet("matchplay-tournament/{tournamentId:int}")]
+        public async Task<IActionResult> MatchplayTournament(
+    int tournamentId,
+    [FromQuery] int? ifpaPlayerId = null,
+    [FromQuery] int? year = null,
+    CancellationToken cancellationToken = default)
+        {
+            ViewBag.IfpaPlayerId = ifpaPlayerId;
+            ViewBag.Year = year;
+
+            var results = await _matchplay.GetTournamentResults(tournamentId, cancellationToken);
+            if (results is null)
+            {
+                ViewBag.ErrorMessage = $"No Match Play results found for tournament #{tournamentId}.";
+                return View("MatchplayTournament", new MatchplayTournamentResultsViewModel
+                {
+                    TournamentId = tournamentId
+                });
+            }
+
+            return View("MatchplayTournament", results);
+        }
+
+
+
+
     }
-
-
-
-
-
 }
