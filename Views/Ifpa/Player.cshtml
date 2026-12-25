@@ -43,7 +43,9 @@
     <div class="d-flex gap-2">
         @if (!string.IsNullOrWhiteSpace(matchplayId))
         {
-            <a href="https://matchplay.events"
+            string matchplayProfileUrl = string.Join("/", "https://app.matchplay.events", "users", Uri.EscapeDataString(matchplayId));
+
+            <a href="@matchplayProfileUrl"
                target="_blank"
                rel="noopener"
                class="btn btn-outline-info">
