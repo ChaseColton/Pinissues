@@ -45,7 +45,14 @@
                 "Matt Abbott",
                 "Jeremy Mobley",
                 "Paul Brockman",
-                "Layne Ristau"
+                "Layne Ristau",
+                "Noah White",
+                "Keegan White",
+                "Leo White",
+                "Grover Haggas",
+                "Tom Haggas",
+                "Jolene Praska",
+                "David Praska"
                 //,
                 //"Alivia Haley",
                 //"Cody McQuiston"
@@ -66,6 +73,8 @@
 
             // 3. Initialize DataTable
             const table = $('#regionTable').DataTable({
+                pageLength: 25,
+                lengthMenu: [[25, 50, 100, -1], [25, 50, 100, "All"]],
                 ajax: {
                     url: '@Url.Action("GetRegionRankingsData", "Ifpa")',
                     dataSrc: function (json) {
