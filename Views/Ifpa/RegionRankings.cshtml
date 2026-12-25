@@ -1,15 +1,26 @@
 ﻿@{
     ViewData["Title"] = "Region Rankings";
+    var currentYear = DateTime.UtcNow.Year;
 }
 
 <h2>Iowa Rankings</h2>
 
-<div class="btn-group" role="group" aria-label="Player list filter" style="margin-bottom: 12px;">
-    <input type="radio" class="btn-check" name="listFilter" id="filterAll" value="all" autocomplete="off" checked>
-    <label class="btn btn-outline-primary" for="filterAll">Full List</label>
+<div id="errorAlert" class="alert alert-warning d-none" role="alert"></div>
 
-    <input type="radio" class="btn-check" name="listFilter" id="filterCustom" value="custom" autocomplete="off">
-    <label class="btn btn-outline-primary" for="filterCustom">Time Out List</label>
+<div class="d-flex flex-wrap align-items-center gap-3" style="margin-bottom: 12px;">
+    <div class="btn-group" role="group" aria-label="Player list filter">
+        <input type="radio" class="btn-check" name="listFilter" id="filterAll" value="all" autocomplete="off" checked>
+        <label class="btn btn-outline-primary" for="filterAll">Full List</label>
+
+        <input type="radio" class="btn-check" name="listFilter" id="filterCustom" value="custom" autocomplete="off">
+        <label class="btn btn-outline-primary" for="filterCustom">Time Out List</label>
+    </div>
+
+    <div class="input-group" style="max-width: 220px;">
+        <span class="input-group-text">Year</span>
+        <input type="number" id="yearInput" class="form-control" placeholder="@currentYear" min="2000" max="@(currentYear + 1)" />
+        <button type="button" id="loadYearBtn" class="btn btn-primary">Load</button>
+    </div>
 </div>
 
 <table id="regionTable" class="display" style="width:100%">
@@ -57,9 +68,26 @@
             const table = $('#regionTable').DataTable({
                 ajax: {
                     url: '@Url.Action("GetRegionRankingsData", "Ifpa")',
-                    dataSrc: '',
+                    dataSrc: function (json) {
+                        // Hide error alert when valid data loads
+                        $('#errorAlert').addClass('d-none').text('');
+                        return json;
+                    },
+                    data: function (d) {
+                        const enteredYear = $('#yearInput').val().trim();
+                        if (enteredYear) {
+                            d.year = enteredYear;
+                        }
+                    },
                     error: function (xhr) {
                         console.error("Ajax error:", xhr.responseText);
+
+                        const errorMessage = xhr.responseJSON?.message
+                            || "No standings data found for the selected year.";
+
+                        // Show alert banner and wipe previous rows
+                        $('#errorAlert').removeClass('d-none').text(errorMessage);
+                        table.clear().draw();
                     }
                 },
                 columns: [
@@ -90,6 +118,18 @@
                 table.column(5).visible(activeFilter === 'all');
 
                 table.draw();
+            });
+
+            // 5. Reload table when Load is clicked or Enter is pressed in the year box
+            $('#loadYearBtn').on('click', function () {
+                table.ajax.reload();
+            });
+
+            $('#yearInput').on('keypress', function (e) {
+                if (e.which === 13) {
+                    e.preventDefault();
+                    table.ajax.reload();
+                }
             });
         });
     </script>

@@ -34,12 +34,31 @@ namespace Pinissues.Controllers
 
         // 2. Serves the JSON array for DataTables AJAX
         [HttpGet("region-rankings-data")]
-        public async Task<IActionResult> GetRegionRankingsData()
+        public async Task<IActionResult> GetRegionRankingsData(
+            [FromQuery] string regionCode = "IA",
+            [FromQuery] int? year = null,
+            CancellationToken cancellationToken = default)
         {
-            var response = await _ifpaCurrent.GetRegionRankings();
-
-            // DataTables expects a JSON array when dataSrc: '' is used
-            return Ok(response.Standings);
+            try
+            {
+                var response = await _ifpaCurrent.GetRegionRankings(regionCode, year, cancellationToken);
+                return Ok(response.Standings ?? []);
+            }
+            catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.BadRequest)
+            {
+                int requestedYear = year ?? DateTime.UtcNow.Year;
+                return BadRequest(new
+                {
+                    message = $"No standings data is available for {regionCode.ToUpperInvariant()} in {requestedYear}."
+                });
+            }
+            catch (HttpRequestException)
+            {
+                return StatusCode(502, new
+                {
+                    message = "Unable to reach the IFPA API right now. Please try again later."
+                });
+            }
         }
     }
 }

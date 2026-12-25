@@ -5,6 +5,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
+builder.Services.AddMemoryCache(); // <-- Add this line for IMemoryCache
 
 // Add this line:
 builder.Services.AddHttpClient<IfpaService>();
