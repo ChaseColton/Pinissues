@@ -33,7 +33,6 @@
             <th>Card Rank</th>
             <th>Date</th>
             <th>Tournament</th>
-            <th>Event</th>
             <th>WPPR Points</th>
         </tr>
     </thead>
@@ -54,8 +53,7 @@
                         @ev.TournamentName
                     </a>
                 </td>
-                <td>@ev.EventName</td>
-                <td>@ev.WpprPoints.ToString("0.0000")</td>
+                <td>@ev.WpprPoints.ToString("0.00")</td>
             </tr>
         }
     </tbody>

@@ -52,10 +52,8 @@
         <tr>
             <th>Pos</th>
             <th>Player</th>
-            <th>IFPA ID</th>
             <th>WPPR Points</th>
-            <th>World Rank</th>
-            <th>Rating</th>
+            <th>Events</th>
         </tr>
     </thead>
     <tbody>
@@ -63,6 +61,8 @@
         {
             <tr>
                 <td>@item.Position</td>
+                <td>@item.Name</td>
+                <td>@item.Points.ToString("0.00")</td>
                 <td>
                     @if (item.ParsedPlayerId is int pid)
                     {
@@ -70,18 +70,10 @@
                            asp-action="PlayerCard"
                            asp-route-playerId="@pid"
                            asp-route-year="@ViewBag.Year">
-                            @item.Name
+                            Events
                         </a>
                     }
-                    else
-                    {
-                        @item.Name
-                    }
                 </td>
-                <td>@item.PlayerId</td>
-                <td>@item.Points.ToString("0.00")</td>
-                <td>@item.WpprRank</td>
-                <td>@item.RatingsValue</td>
             </tr>
         }
     </tbody>
@@ -92,7 +84,10 @@
         $(function () {
             $('#tournamentResultsTable').DataTable({
                 pageLength: 25,
-                order: [[0, 'asc']]
+                order: [[0, 'asc']],
+                columnDefs: [
+                    { orderable: false, targets: 3 }
+                ]
             });
         });
     </script>

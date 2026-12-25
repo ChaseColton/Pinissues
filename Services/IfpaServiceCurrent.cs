@@ -99,4 +99,43 @@ public class IfpaServiceCurrent
 
 
 
+
+    public async Task<IfpaPlayerDetailsResponse> GetPlayerDetails(
+    int playerId,
+    CancellationToken cancellationToken = default)
+    {
+        string cacheKey = $"ifpa:player:details:{playerId}";
+        if (_cache.TryGetValue(cacheKey, out IfpaPlayerDetailsResponse? cached) && cached is not null)
+        {
+            return cached;
+        }
+
+        string apiKey = _config["Ifpa:ApiKey"]
+            ?? throw new InvalidOperationException("IFPA API key is missing from configuration.");
+
+        var safePath = $"player/{playerId}";
+        var relativeUrl = $"{safePath}?api_key={Uri.EscapeDataString(apiKey)}";
+
+        using var response = await _http.GetAsync(relativeUrl, cancellationToken);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new HttpRequestException(
+                $"IFPA API request to '{safePath}' failed with status {(int)response.StatusCode} ({response.ReasonPhrase}).",
+                null,
+                response.StatusCode);
+        }
+
+        var details = await response.Content.ReadFromJsonAsync<IfpaPlayerDetailsResponse>(cancellationToken: cancellationToken)
+            ?? throw new InvalidOperationException("Failed to deserialize IFPA player details response.");
+
+        _cache.Set(cacheKey, details, TimeSpan.FromMinutes(30));
+
+        return details;
+    }
+
+
+
+
+
 }

@@ -1,0 +1,41 @@
+﻿using System.Text.Json.Serialization;
+
+namespace Pinissues.Models;
+
+
+public class IfpaPlayerProfile
+{
+    [JsonPropertyName("player_id")]
+    [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
+    public int PlayerId { get; set; }
+
+    [JsonPropertyName("first_name")]
+    public string? FirstName { get; set; }
+
+    [JsonPropertyName("last_name")]
+    public string? LastName { get; set; }
+
+    [JsonPropertyName("initials")]
+    public string? Initials { get; set; }
+
+    [JsonPropertyName("city")]
+    public string? City { get; set; }
+
+    [JsonPropertyName("stateprov")]
+    public string? StateProv { get; set; }
+
+    [JsonPropertyName("country_name")]
+    public string? CountryName { get; set; }
+
+    [JsonPropertyName("profile_photo")]
+    public string? ProfilePhoto { get; set; }
+
+    [JsonPropertyName("matchplay_events")]
+    public IfpaMatchplayInfo? MatchplayEvents { get; set; }
+
+    [JsonPropertyName("player_stats")]
+    public IfpaPlayerStats? PlayerStats { get; set; }
+
+    [JsonPropertyName("series")]
+    public List<IfpaPlayerSeriesHistory> Series { get; set; } = [];
+}

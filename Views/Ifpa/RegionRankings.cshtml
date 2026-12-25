@@ -28,7 +28,6 @@
         <tr>
             <th>Rank</th>
             <th>Player</th>
-            <th>IFPA ID</th>
             <th>Points</th>
             <th>Events</th>
             <th>Wins</th>
@@ -57,8 +56,8 @@
 
             let activeFilter = 'all';
 
-            // Base route for the Player Card page (e.g., '/ifpa/player-card')
             const playerCardBaseUrl = '@Url.Action("PlayerCard", "Ifpa", new { playerId = 0 })'.replace(/\/0$/, '');
+            const playerDetailsBaseUrl = '@Url.Action("Player", "Ifpa", new { playerId = 0 })'.replace(/\/0$/, '');
 
             $.fn.dataTable.ext.search.push(function (settings, data) {
                 if (settings.nTable.id !== 'regionTable' || activeFilter === 'all') {
@@ -95,43 +94,53 @@
                         table.clear().draw();
                     }
                 },
-        columns: [
-            { data: 'series_rank', defaultContent: '' },
-            {
-                data: 'player_name',
-                defaultContent: '',
-                render: function (data, type, row) {
-                    if (type === 'display' && data && row.player_id) {
-                        const enteredYear = $('#yearInput').val().trim();
-                        const query = enteredYear ? `?year=${encodeURIComponent(enteredYear)}` : '';
-                        return `<a href="${playerCardBaseUrl}/${encodeURIComponent(row.player_id)}${query}">${data}</a>`;
-                    }
-                    return data;
-                }
-            },
-            { data: 'player_id', defaultContent: '' },
-            {
-                data: 'wppr_points',
-                defaultContent: '0.00',
-                render: function (data, type) {
-                    if (type === 'display' && data != null) {
-                        return parseFloat(data).toFixed(2);
-                    }
-                    return data;
-                }
-            },
-            { data: 'event_count', defaultContent: '0' },
-            { data: 'win_count', defaultContent: '0' },
-            { data: 'city', defaultContent: '' }
-        ],
+                columns: [
+                    { data: 'series_rank', defaultContent: '' },
+                    {
+                        data: 'player_name',
+                        defaultContent: '',
+                        render: function (data, type, row) {
+                            if (type === 'display' && data && row.player_id) {
+                                const enteredYear = $('#yearInput').val().trim();
+                                const query = enteredYear ? `?year=${encodeURIComponent(enteredYear)}` : '';
+                                return `<a href="${playerDetailsBaseUrl}/${encodeURIComponent(row.player_id)}${query}">${data}</a>`;
+                            }
+                            return data;
+                        }
+                    },
+                    {
+                        data: 'wppr_points',
+                        defaultContent: '0.00',
+                        render: function (data, type) {
+                            if (type === 'display' && data != null) {
+                                return parseFloat(data).toFixed(2);
+                            }
+                            return data;
+                        }
+                    },
+                    {
+                        data: 'event_count',
+                        defaultContent: '0',
+                        render: function (data, type, row) {
+                            if (type === 'display' && data != null && row.player_id) {
+                                const enteredYear = $('#yearInput').val().trim();
+                                const query = enteredYear ? `?year=${encodeURIComponent(enteredYear)}` : '';
+                                return `<a href="${playerCardBaseUrl}/${encodeURIComponent(row.player_id)}${query}">${data}</a>`;
+                            }
+                            return data;
+                        }
+                    },
+                    { data: 'win_count', defaultContent: '0' },
+                    { data: 'city', defaultContent: '' }
+                ],
                 order: [[0, 'asc']]
             });
 
             $('input[name="listFilter"]').on('change', function () {
                 activeFilter = this.value;
 
-                // City remains at column index 6
-                table.column(6).visible(activeFilter === 'all');
+                // City is at column index 5
+                table.column(5).visible(activeFilter === 'all');
 
                 table.draw();
             });

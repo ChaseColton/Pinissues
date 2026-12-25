@@ -131,6 +131,34 @@ namespace Pinissues.Controllers
 
 
 
+        [HttpGet("player/{playerId:int}")]
+        public async Task<IActionResult> Player(
+            int playerId,
+            [FromQuery] int? year = null,
+            CancellationToken cancellationToken = default)
+        {
+            ViewBag.Year = year;
+
+            try
+            {
+                var details = await _ifpaCurrent.GetPlayerDetails(playerId, cancellationToken);
+                return View("Player", details);
+            }
+            catch (HttpRequestException ex) when (
+                ex.StatusCode == System.Net.HttpStatusCode.BadRequest ||
+                ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                ViewBag.ErrorMessage = $"No player details found for IFPA ID #{playerId}.";
+                return View("Player", new IfpaPlayerDetailsResponse
+                {
+                    Player = [new IfpaPlayerProfile { PlayerId = playerId }]
+                });
+            }
+        }
+
+
+
+
     }
 
 
