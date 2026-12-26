@@ -1,5 +1,7 @@
+using Pinissues.Data;
 using Pinissues.Models;
 using Pinissues.Services;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -14,7 +16,85 @@ builder.Services.AddHttpClient<IfpaPlayerCardService>();
 builder.Services.AddHttpClient<MatchplayService>();
 
 
+// Resolve persistent storage on Azure App Service (%HOME%\data or /home/data),
+// falling back to a local "App_Data" folder during development.
+string? azureHome = Environment.GetEnvironmentVariable("HOME");
+string dataDirectory = !string.IsNullOrWhiteSpace(azureHome)
+    ? Path.Combine(azureHome, "data")
+    : Path.Combine(builder.Environment.ContentRootPath, "App_Data");
+
+Directory.CreateDirectory(dataDirectory);
+
+string dbPath = Path.Combine(dataDirectory, "pinissues.db");
+string connectionString = $"Data Source={dbPath};Pooling=False";
+
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseSqlite(connectionString));
+
+//for admin pages
+builder.Services.AddDistributedMemoryCache();
+builder.Services.AddSession(options =>
+{
+    options.IdleTimeout = TimeSpan.FromHours(8);
+    options.Cookie.HttpOnly = true;
+    options.Cookie.IsEssential = true;
+});
+
+
+
 var app = builder.Build();
+
+
+
+
+
+//for database creation
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    db.Database.EnsureCreated();
+    db.Database.ExecuteSqlRaw("PRAGMA journal_mode=DELETE; PRAGMA busy_timeout=5000;");
+
+    // Ensure Machines table exists even if pinissues.db was already created earlier
+    db.Database.ExecuteSqlRaw("""
+        CREATE TABLE IF NOT EXISTS "Machines" (
+            "Id" INTEGER NOT NULL CONSTRAINT "PK_Machines" PRIMARY KEY AUTOINCREMENT,
+            "Name" TEXT NOT NULL
+        );
+    """);
+
+    if (!db.Machines.Any())
+    {
+        string[] initialMachines =
+        [
+            "Avengers: Infinity Quest (Pro)",
+            "Beetlejuice",
+            "Deadpool (Pro)",
+            "Elvira and the Party Monsters",
+            "Ghostbusters (Pro)",
+            "Godzilla (Pro)",
+            "Guardians of the Galaxy (Pro)",
+            "Iron Maiden: Legacy of the Beast (Pro)",
+            "Jurassic Park (Pro)",
+            "Pokémon (Pro)",
+            "South Park",
+            "Star Wars (Pro)",
+            "Teenage Mutant Ninja Turtles (Pro)"
+        ];
+
+        db.Machines.AddRange(initialMachines.Select(name => new PinballMachine { Name = name }));
+        db.SaveChanges();
+    }
+}
+
+
+
+
+//for admin pages
+app.UseSession();
+app.UseAuthorization();
+
+
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())

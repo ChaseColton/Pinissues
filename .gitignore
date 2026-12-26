@@ -363,3 +363,8 @@ MigrationBackup/
 FodyWeavers.xsd
 
 appsettings.Development.json
+
+App_Data/
+*.db
+*.db-shm
+*.db-wal
