@@ -1,0 +1,115 @@
+﻿@{
+    ViewData["Title"] = "Upcoming Tournaments";
+}
+
+<h2>Upcoming Tournaments (Near Ames, IA)</h2>
+
+<div id="errorAlert" class="alert alert-warning d-none" role="alert"></div>
+
+<div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+    <div class="input-group" style="max-width: 240px;">
+        <span class="input-group-text">Radius</span>
+        <select id="radiusSelect" class="form-select">
+            <option value="30">30 miles</option>
+            <option value="60" selected>60 miles</option>
+            <option value="100">100 miles</option>
+            <option value="150">150 miles</option>
+        </select>
+    </div>
+
+    <div class="input-group" style="max-width: 240px;">
+        <span class="input-group-text">Window</span>
+        <select id="daysSelect" class="form-select">
+            <option value="31" selected>Next 30 days</option>
+            <option value="60">Next 60 days</option>
+            <option value="90">Next 90 days</option>
+        </select>
+    </div>
+</div>
+
+<table id="upcomingTable" class="display" style="width:100%">
+    <thead>
+        <tr>
+            <th>Date</th>
+            <th>Tournament</th>
+            <th>Location</th>
+            <th>Format</th>
+            <th>Director</th>
+        </tr>
+    </thead>
+</table>
+
+@section Scripts {
+    <script>
+        $(function () {
+            const table = $('#upcomingTable').DataTable({
+                pageLength: 25,
+                ajax: {
+                    url: '@Url.Action("GetUpcomingTournamentsData", "Ifpa")',
+                    dataSrc: function (json) {
+                        $('#errorAlert').addClass('d-none').text('');
+                        return json;
+                    },
+                    data: function (d) {
+                        d.radius = $('#radiusSelect').val();
+                        d.days = $('#daysSelect').val();
+                    },
+                    error: function (xhr) {
+                        const msg = xhr.responseJSON?.message || "Unable to load upcoming tournaments.";
+                        $('#errorAlert').removeClass('d-none').text(msg);
+                        table.clear().draw();
+                    }
+                },
+                columns: [
+                    { data: 'event_start_date', defaultContent: '' },
+                    {
+                        data: 'tournament_name',
+                        defaultContent: '',
+                        render: function (data, type, row) {
+                            if (type === 'display' && data) {
+                                const targetUrl = row.website
+                                    ? row.website
+                                    : `https://ifpapinball.com{encodeURIComponent(row.tournament_id)}`;
+
+                                const titleHtml = `<a href="${targetUrl}" target="_blank" rel="noopener noreferrer">${data}</a>`;
+                                const detailsHtml = row.details
+                                    ? `<div class="small text-muted mt-1" style="white-space: pre-line;">${$('<div>').text(row.details.trim()).html()}</div>`
+                                    : '';
+
+                                return titleHtml + detailsHtml;
+                            }
+                            return data;
+                        }
+                    },
+                    {
+                        data: 'city',
+                        defaultContent: '',
+                        render: function (data, type, row) {
+                            if (type === 'display') {
+                                const cityState = [row.city, row.stateprov].filter(Boolean).join(', ');
+                                return row.address1
+                                    ? `<div>${row.address1}</div><div class="small text-muted">${cityState}</div>`
+                                    : cityState;
+                            }
+                            return [row.address1, row.city, row.stateprov].filter(Boolean).join(' ');
+                        }
+                    },
+                    {
+                        data: 'qualifying_format',
+                        defaultContent: '',
+                        render: function (data, type, row) {
+                            const parts = [row.qualifying_format, row.finals_format].filter(Boolean);
+                            return parts.join(' / ');
+                        }
+                    },
+                    { data: 'director_name', defaultContent: '' }
+                ],
+                order: [[0, 'asc']]
+            });
+
+            $('#radiusSelect, #daysSelect').on('change', function () {
+                table.ajax.reload();
+            });
+        });
+    </script>
+}

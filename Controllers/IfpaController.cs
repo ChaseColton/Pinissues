@@ -189,5 +189,39 @@ namespace Pinissues.Controllers
 
 
 
+
+
+        [HttpGet("upcoming-tournaments")]
+        public IActionResult UpcomingTournaments()
+        {
+            return View("UpcomingTournaments");
+        }
+
+        [HttpGet("upcoming-tournaments-data")]
+        public async Task<IActionResult> GetUpcomingTournamentsData(
+            [FromQuery] int radius = 60,
+            [FromQuery] int days = 31,
+            CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var response = await _ifpaCurrent.GetUpcomingTournaments(
+                    radiusMiles: radius,
+                    daysAhead: days,
+                    cancellationToken: cancellationToken);
+
+                return Ok(response.Tournaments ?? []);
+            }
+            catch (HttpRequestException)
+            {
+                return StatusCode(502, new
+                {
+                    message = "Unable to load upcoming tournaments from IFPA right now."
+                });
+            }
+        }
+
+
+
     }
 }

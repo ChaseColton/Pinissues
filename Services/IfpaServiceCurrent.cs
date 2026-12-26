@@ -98,4 +98,34 @@ public class IfpaServiceCurrent
         _cache.Set(cacheKey, data, cacheDuration);
         return data;
     }
+
+
+
+
+    public Task<IfpaTournamentSearchResponse> GetUpcomingTournaments(
+    double latitude = 42.03471,
+    double longitude = -93.61994,
+    int radiusMiles = 60,
+    int daysAhead = 31,
+    CancellationToken cancellationToken = default)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var endDate = today.AddDays(daysAhead);
+
+        string startStr = today.ToString("yyyy-MM-dd");
+        string endStr = endDate.ToString("yyyy-MM-dd");
+
+        string cacheKey = $"ifpa:tournaments:upcoming:{startStr}:{endStr}:{latitude}:{longitude}:{radiusMiles}";
+        string safePath = $"tournament/search?start_date={startStr}&end_date={endStr}&total=50&latitude={latitude}&longitude={longitude}&radius={radiusMiles}&distance_unit=m&sort_mode=START_DATE";
+
+        return GetFromIfpaAsync<IfpaTournamentSearchResponse>(
+            cacheKey,
+            safePath,
+            TimeSpan.FromMinutes(30),
+            cancellationToken);
+    }
+
+
+
+
 }
