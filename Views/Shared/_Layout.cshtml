@@ -24,14 +24,51 @@
                     <span class="navbar-toggler-icon"></span>
                 </button>
                 <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
+
+
+                    @{
+                        var pinballIssuesUrl = string.Join(".", "https://gray-wave-0e87c8b10", "1", "azurestaticapps", "net");
+                        var recipesUrl = string.Join("/", string.Join(".", "https://gray-beach-06f300d10", "1", "azurestaticapps", "net"), "recipes");
+                    }
                     <ul class="navbar-nav flex-grow-1">
                         <li class="nav-item">
                             <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+                            <a class="nav-link text-dark" asp-controller="Ifpa" asp-action="RegionRankings">Iowa Rankings</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link text-dark"
+                               href="@pinballIssuesUrl"
+                               target="_blank"
+                               rel="noopener noreferrer">
+                                Pinball Issues (Time Out)
+                            </a>
+                        </li>
+                        <li class="nav-item dropdown">
+                            <a class="nav-link dropdown-toggle text-dark"
+                               href="#"
+                               id="moreMenuDropdown"
+                               role="button"
+                               data-bs-toggle="dropdown"
+                               aria-expanded="false">
+                                More
+                            </a>
+                            <ul class="dropdown-menu" aria-labelledby="moreMenuDropdown">
+                                <li>
+                                    <a class="dropdown-item"
+                                       href="@recipesUrl"
+                                       target="_blank"
+                                       rel="noopener noreferrer">
+                                        Recipes
+                                    </a>
+                                </li>
+                            </ul>
                         </li>
                     </ul>
+
+
+
                 </div>
             </div>
         </nav>
@@ -45,9 +82,10 @@
 
     <footer class="border-top footer text-muted">
         <div class="container">
-            &copy; 2026 - Pinissues - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+            &copy; 2026 - Pinissues
         </div>
     </footer>
+
 
     <!-- jQuery + Bootstrap -->
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
