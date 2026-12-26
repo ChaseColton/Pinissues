@@ -67,40 +67,6 @@
     </div>
 </div>
 
-@if (isAdmin)
-{
-    <div class="card border-info mb-4">
-        <div class="card-header bg-info bg-opacity-10 d-flex justify-content-between align-items-center">
-            <strong>Manage Machine Lineup (Admin)</strong>
-            <span class="badge bg-secondary">@machines.Count machines</span>
-        </div>
-        <div class="card-body">
-            <form asp-action="AddMachine" method="post" class="row g-2 mb-3">
-                @Html.AntiForgeryToken()
-                <div class="col-md-6">
-                    <input type="text" name="name" class="form-control form-control-sm" placeholder="New machine name (e.g., Jaws (Pro))" maxlength="100" required />
-                </div>
-                <div class="col-md-2 d-grid">
-                    <button type="submit" class="btn btn-sm btn-primary">Add Machine</button>
-                </div>
-            </form>
-
-            <div class="d-flex flex-wrap gap-2">
-                @foreach (var m in machines)
-                {
-                    <form asp-action="DeleteMachine" asp-route-id="@m.Id" method="post" class="d-inline" onsubmit="return confirm('Remove @m.Name from dropdown?');">
-                        @Html.AntiForgeryToken()
-                        <span class="badge bg-light text-dark border d-inline-flex align-items-center gap-2 py-2 px-2">
-                            @m.Name
-                            <button type="submit" class="btn-close" style="font-size: 0.65rem;" aria-label="Remove @m.Name"></button>
-                        </span>
-                    </form>
-                }
-            </div>
-        </div>
-    </div>
-}
-
 <div class="btn-group mb-3" role="group">
     <a asp-action="Index" asp-route-status="Open" class="btn @(selectedStatus == "Open" ? "btn-primary" : "btn-outline-primary")">Open</a>
     <a asp-action="Index" asp-route-status="Resolved" class="btn @(selectedStatus == "Resolved" ? "btn-primary" : "btn-outline-primary")">Resolved</a>
@@ -163,6 +129,40 @@
         }
     </tbody>
 </table>
+
+@if (isAdmin)
+{
+    <div class="card border-info mt-4 mb-4">
+        <div class="card-header bg-info bg-opacity-10 d-flex justify-content-between align-items-center">
+            <strong>Manage Machine Lineup (Admin)</strong>
+            <span class="badge bg-secondary">@machines.Count machines</span>
+        </div>
+        <div class="card-body">
+            <form asp-action="AddMachine" method="post" class="row g-2 mb-3">
+                @Html.AntiForgeryToken()
+                <div class="col-md-6">
+                    <input type="text" name="name" class="form-control form-control-sm" placeholder="New machine name (e.g., Jaws (Pro))" maxlength="100" required />
+                </div>
+                <div class="col-md-2 d-grid">
+                    <button type="submit" class="btn btn-sm btn-primary">Add Machine</button>
+                </div>
+            </form>
+
+            <div class="d-flex flex-wrap gap-2">
+                @foreach (var m in machines)
+                {
+                    <form asp-action="DeleteMachine" asp-route-id="@m.Id" method="post" class="d-inline" onsubmit="return confirm('Remove @m.Name from dropdown?');">
+                        @Html.AntiForgeryToken()
+                        <span class="badge bg-light text-dark border d-inline-flex align-items-center gap-2 py-2 px-2">
+                            @m.Name
+                            <button type="submit" class="btn-close" style="font-size: 0.65rem;" aria-label="Remove @m.Name"></button>
+                        </span>
+                    </form>
+                }
+            </div>
+        </div>
+    </div>
+}
 
 @section Scripts {
     <script>

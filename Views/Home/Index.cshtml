@@ -1,193 +1,32 @@
-﻿@using Pinissues.Models
-@model List<MachineIssue>
-
-@{
-    ViewData["Title"] = "Time Out Machine Issues";
-    string selectedStatus = ViewBag.SelectedStatus ?? "Open";
-    bool isAdmin = ViewBag.IsAdmin == true;
-    var machines = ViewBag.Machines as List<PinballMachine> ?? new List<PinballMachine>();
+﻿@{
+    ViewData["Title"] = "Home Page";
 }
 
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <h2 class="mb-0">Time Out Pinball — Machine Issues</h2>
+<div class="text-center">
+    <h1 class="display-4">Iowa Pinball Association (IPA)</h1>
+    <p class="lead text-muted mb-4">(for miscellaneous pinformation)</p>
 
-    @if (isAdmin)
-    {
-        <form asp-action="Lock" method="post" class="d-flex align-items-center gap-2">
-            @Html.AntiForgeryToken()
-            <span class="badge bg-success">Admin Unlocked</span>
-            <button type="submit" class="btn btn-sm btn-outline-secondary">Lock</button>
-        </form>
-    }
-    else
-    {
-        <form asp-action="Unlock" method="post" class="input-group input-group-sm" style="max-width: 230px;">
-            @Html.AntiForgeryToken()
-            <input type="password" name="pin" class="form-control" placeholder="Admin PIN" required />
-            <button type="submit" class="btn btn-outline-secondary">Unlock</button>
-        </form>
-    }
-</div>
+    <div class="d-grid gap-3 col-10 col-sm-6 col-md-4 mx-auto">
+        <a href="/api/ifpa/region-rankings" class="btn btn-primary btn-lg">
+            View Iowa IFPA Rankings
+        </a>
 
-@if (TempData["PinError"] != null)
-{
-    <div class="alert alert-danger py-2" role="alert">@TempData["PinError"]</div>
-}
+        <a href="https://gray-wave-0e87c8b10.1.azurestaticapps.net"
+           target="_blank"
+           rel="noopener noreferrer"
+           class="btn btn-primary btn-lg">
+            Open Pinball Issues
+        </a>
 
-<div class="card mb-4">
-    <div class="card-header"><strong>Report a Machine Issue</strong></div>
-    <div class="card-body">
-        <form asp-action="Create" method="post" class="row g-3" id="reportIssueForm">
-            @Html.AntiForgeryToken()
-            <div class="col-md-3">
-                <select id="machineSelect" name="MachineName" class="form-select" required>
-                    <option value="" selected disabled>Select a machine...</option>
-                    @foreach (var machine in machines)
-                    {
-                        <option value="@machine.Name">@machine.Name</option>
-                    }
-                    <option value="__OTHER__">Other (not listed)...</option>
-                </select>
-                <input type="text"
-                       id="customMachineInput"
-                       class="form-control mt-2 d-none"
-                       placeholder="Enter machine name"
-                       maxlength="100" />
-            </div>
-            <div class="col-md-5">
-                <input name="Description" class="form-control" placeholder="Describe the issue (e.g., weak left flipper, ball stuck)" required />
-            </div>
-            <div class="col-md-2">
-                <input name="ReportedBy" class="form-control" placeholder="Your name (optional)" />
-            </div>
-            <div class="col-md-2 d-grid align-self-start">
-                <button type="submit" class="btn btn-primary">Submit Issue</button>
-            </div>
-        </form>
+
+        <a asp-controller="Issues" asp-action="Index" class="btn btn-primary btn-lg">
+            Pinball Issues (Time Out)
+        </a>
+
+        <a asp-controller="Ifpa" asp-action="UpcomingTournaments" class="btn btn-primary btn-lg">
+            Upcoming Tournaments
+        </a>
+
+
     </div>
 </div>
-
-<div class="btn-group mb-3" role="group">
-    <a asp-action="Index" asp-route-status="Open" class="btn @(selectedStatus == "Open" ? "btn-primary" : "btn-outline-primary")">Open</a>
-    <a asp-action="Index" asp-route-status="Resolved" class="btn @(selectedStatus == "Resolved" ? "btn-primary" : "btn-outline-primary")">Resolved</a>
-    <a asp-action="Index" asp-route-status="All" class="btn @(selectedStatus == "All" ? "btn-primary" : "btn-outline-primary")">All</a>
-</div>
-
-<table id="issuesTable" class="display" style="width:100%">
-    <thead>
-        <tr>
-            <th>Machine</th>
-            <th>Issue</th>
-            <th>Reported By</th>
-            <th>Reported</th>
-            <th>Status</th>
-            @if (isAdmin)
-            {
-                <th>Actions</th>
-            }
-        </tr>
-    </thead>
-    <tbody>
-        @foreach (var item in Model)
-        {
-            <tr>
-                <td><strong>@item.MachineName</strong></td>
-                <td>@item.Description</td>
-                <td>@(string.IsNullOrWhiteSpace(item.ReportedBy) ? "-" : item.ReportedBy)</td>
-                <td>@item.ReportedAt.ToString("yyyy-MM-dd")</td>
-                <td>
-                    @if (item.Status == "Open")
-                    {
-                        <span class="badge bg-warning text-dark">Open</span>
-                    }
-                    else
-                    {
-                        <span class="badge bg-success">Resolved</span>
-                        @if (item.ResolvedAt.HasValue)
-                        {
-                            <span class="small text-muted ms-1">(@item.ResolvedAt.Value.ToString("MM/dd"))</span>
-                        }
-                    }
-                </td>
-                @if (isAdmin)
-                {
-                    <td class="text-nowrap">
-                        @if (item.Status == "Open")
-                        {
-                            <form asp-action="Resolve" asp-route-id="@item.Id" method="post" class="d-inline">
-                                @Html.AntiForgeryToken()
-                                <button type="submit" class="btn btn-sm btn-outline-success">Mark Resolved</button>
-                            </form>
-                        }
-                        <form asp-action="Delete" asp-route-id="@item.Id" method="post" class="d-inline" onsubmit="return confirm('Delete this issue?');">
-                            @Html.AntiForgeryToken()
-                            <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
-                        </form>
-                    </td>
-                }
-            </tr>
-        }
-    </tbody>
-</table>
-
-@if (isAdmin)
-{
-    <div class="card border-info mt-4 mb-4">
-        <div class="card-header bg-info bg-opacity-10 d-flex justify-content-between align-items-center">
-            <strong>Manage Machine Lineup (Admin)</strong>
-            <span class="badge bg-secondary">@machines.Count machines</span>
-        </div>
-        <div class="card-body">
-            <form asp-action="AddMachine" method="post" class="row g-2 mb-3">
-                @Html.AntiForgeryToken()
-                <div class="col-md-6">
-                    <input type="text" name="name" class="form-control form-control-sm" placeholder="New machine name (e.g., Jaws (Pro))" maxlength="100" required />
-                </div>
-                <div class="col-md-2 d-grid">
-                    <button type="submit" class="btn btn-sm btn-primary">Add Machine</button>
-                </div>
-            </form>
-
-            <div class="d-flex flex-wrap gap-2">
-                @foreach (var m in machines)
-                {
-                    <form asp-action="DeleteMachine" asp-route-id="@m.Id" method="post" class="d-inline" onsubmit="return confirm('Remove @m.Name from dropdown?');">
-                        @Html.AntiForgeryToken()
-                        <span class="badge bg-light text-dark border d-inline-flex align-items-center gap-2 py-2 px-2">
-                            @m.Name
-                            <button type="submit" class="btn-close" style="font-size: 0.65rem;" aria-label="Remove @m.Name"></button>
-                        </span>
-                    </form>
-                }
-            </div>
-        </div>
-    </div>
-}
-
-@section Scripts {
-    <script>
-        $(function () {
-            $('#issuesTable').DataTable({
-                pageLength: 25,
-                order: [[3, 'desc']]
-                @if (isAdmin)
-                {
-                        <text>, columnDefs: [{ orderable: false, targets: 5 }]</text>
-                }
-            });
-
-            $('#machineSelect').on('change', function () {
-                const isOther = $(this).val() === '__OTHER__';
-                const $custom = $('#customMachineInput');
-
-                if (isOther) {
-                    $custom.removeClass('d-none').prop('required', true).attr('name', 'MachineName').focus();
-                    $(this).removeAttr('name');
-                } else {
-                    $custom.addClass('d-none').prop('required', false).removeAttr('name').val('');
-                    $(this).attr('name', 'MachineName');
-                }
-            });
-        });
-    </script>
-}
