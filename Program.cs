@@ -3,7 +3,7 @@ using Pinissues.Models;
 using Pinissues.Services;
 using Microsoft.EntityFrameworkCore;
 
-var builder = WebApplication.CreateBuilder(args);
+ Play evvar builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
@@ -64,15 +64,27 @@ using (var scope = app.Services.CreateScope())
     """);
 
     try
-{
-    db.Database.ExecuteSqlRaw("""
+    {
+        db.Database.ExecuteSqlRaw("""
         ALTER TABLE "MachineIssues" ADD COLUMN "PhotoFileName" TEXT NULL;
     """);
-}
-catch
-{
-    // Column already exists
-}
+    }
+    catch
+    {
+        // Column already exists
+    }
+
+    try
+    {
+        db.Database.ExecuteSqlRaw("""
+        ALTER TABLE "MachineIssues" ADD COLUMN "Category" TEXT NOT NULL DEFAULT 'Medium';
+    """);
+    }
+    catch
+    {
+        // Column already exists
+    }
+
 
 
     if (!db.Machines.Any())

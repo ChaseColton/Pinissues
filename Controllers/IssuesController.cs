@@ -19,6 +19,11 @@ public class IssuesController : Controller
         ".jpg", ".jpeg", ".png", ".webp", ".gif"
     };
 
+    private static readonly HashSet<string> AllowedCategories = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Information", "Low", "Medium", "High"
+    };
+
     public IssuesController(AppDbContext db, IConfiguration config)
     {
         _db = db;
@@ -57,8 +62,14 @@ public class IssuesController : Controller
         ViewBag.IsAdmin = IsAdmin();
 
         var issues = await query
-            .OrderByDescending(i => i.ReportedAt)
+            .OrderBy(i =>
+                i.Category == "High" ? 1 :
+                i.Category == "Medium" ? 2 :
+                i.Category == "Low" ? 3 :
+                i.Category == "Information" ? 4 : 5)
+            .ThenByDescending(i => i.ReportedAt)
             .ToListAsync();
+
 
         return View(issues);
     }
@@ -190,9 +201,109 @@ public class IssuesController : Controller
         issue.MachineName = issue.MachineName.Trim();
         issue.ReportedAt = DateTime.Now;
         issue.Status = "Open";
+
+        issue.Category = AllowedCategories.TryGetValue((issue.Category ?? string.Empty).Trim(), out var validCategory)
+            ? validCategory
+            : "Information";
+
         _db.MachineIssues.Add(issue);
         await _db.SaveChangesAsync();
 
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost("edit/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(
+        int id,
+        string machineName,
+        string category,
+        string description,
+        string? reportedBy,
+        string status,
+        IFormFile? photo,
+        bool removePhoto = false)
+    {
+        if (!IsAdmin())
+        {
+            return Forbid();
+        }
+
+        var issue = await _db.MachineIssues.FindAsync(id);
+        if (issue is null)
+        {
+            return RedirectToAction(nameof(Index));
+        }
+
+        if (photo is not null && photo.Length > 0)
+        {
+            string ext = Path.GetExtension(photo.FileName);
+            if (!AllowedImageExtensions.Contains(ext) || photo.Length > 5 * 1024 * 1024)
+            {
+                TempData["PinError"] = "Photo must be a JPG, PNG, WebP, or GIF under 5 MB.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            if (!string.IsNullOrWhiteSpace(issue.PhotoFileName))
+            {
+                string oldPath = Path.Combine(GetUploadsDirectory(), Path.GetFileName(issue.PhotoFileName));
+                if (System.IO.File.Exists(oldPath))
+                {
+                    System.IO.File.Delete(oldPath);
+                }
+            }
+
+            string safeFileName = $"{Guid.NewGuid():N}{ext.ToLowerInvariant()}";
+            string fullPath = Path.Combine(GetUploadsDirectory(), safeFileName);
+
+            await using var stream = System.IO.File.Create(fullPath);
+            await photo.CopyToAsync(stream);
+
+            issue.PhotoFileName = safeFileName;
+        }
+        else if (removePhoto && !string.IsNullOrWhiteSpace(issue.PhotoFileName))
+        {
+            string oldPath = Path.Combine(GetUploadsDirectory(), Path.GetFileName(issue.PhotoFileName));
+            if (System.IO.File.Exists(oldPath))
+            {
+                System.IO.File.Delete(oldPath);
+            }
+
+            issue.PhotoFileName = null;
+        }
+
+        //if (!string.IsNullOrWhiteSpace(machineName))
+        //{
+        //    issue.MachineName = machineName.Trim();
+        //}
+
+        if (!string.IsNullOrWhiteSpace(description))
+        {
+            issue.Description = description.Trim();
+        }
+
+        //issue.ReportedBy = string.IsNullOrWhiteSpace(reportedBy) ? null : reportedBy.Trim();
+
+        issue.Category = AllowedCategories.TryGetValue((category ?? string.Empty).Trim(), out var validCategory)
+            ? validCategory
+            : "Information";
+
+        string normalizedStatus = string.Equals(status, "Resolved", StringComparison.OrdinalIgnoreCase)
+            ? "Resolved"
+            : "Open";
+
+        if (normalizedStatus == "Resolved" && issue.Status != "Resolved")
+        {
+            issue.ResolvedAt = DateTime.Now;
+        }
+        else if (normalizedStatus == "Open")
+        {
+            issue.ResolvedAt = null;
+        }
+
+        issue.Status = normalizedStatus;
+
+        await _db.SaveChangesAsync();
         return RedirectToAction(nameof(Index));
     }
 
@@ -221,6 +332,7 @@ public class IssuesController : Controller
     public async Task<IActionResult> Delete(int id)
     {
         if (!IsAdmin())
+
         {
             return Forbid();
         }

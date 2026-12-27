@@ -12,6 +12,10 @@ public class MachineIssue
     public string MachineName { get; set; } = string.Empty;
 
     [Required]
+    [StringLength(30)]
+    public string Category { get; set; } = "Medium"; // Information, Low, Medium, High
+
+    [Required]
     [Display(Name = "Issue Description")]
     [StringLength(500)]
     public string Description { get; set; } = string.Empty;

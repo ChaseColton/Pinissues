@@ -49,27 +49,59 @@ public class MatchplayService
 
     public async Task<List<MatchplayTournamentItem>> GetUserTournaments(
         int userId,
-        int limit = 25,
+        int maxEvents = 500,
         CancellationToken cancellationToken = default)
     {
-        string cacheKey = $"matchplay:user:tournaments:{userId}:{limit}";
+        string cacheKey = $"matchplay:user:tournaments:{userId}:{maxEvents}";
         if (_cache.TryGetValue(cacheKey, out List<MatchplayTournamentItem>? cached) && cached is not null)
         {
             return cached;
         }
 
-        using var response = await _http.GetAsync($"api/tournaments?played={userId}&limit={limit}", cancellationToken);
-        if (!response.IsSuccessStatusCode)
+        const int pageSize = 50; // Match Play API max per page
+        var allTournaments = new List<MatchplayTournamentItem>();
+        int page = 1;
+
+        while (allTournaments.Count < maxEvents)
         {
-            return [];
+            using var response = await _http.GetAsync(
+                $"api/tournaments?played={userId}&limit={pageSize}&page={page}",
+                cancellationToken);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                break;
+            }
+
+            var result = await response.Content.ReadFromJsonAsync<MatchplayTournamentsResponse>(
+                cancellationToken: cancellationToken);
+
+            var batch = result?.Data ?? [];
+            if (batch.Count == 0)
+            {
+                break;
+            }
+
+            allTournaments.AddRange(batch);
+
+            // Stop when Match Play returns a partial final page
+            if (batch.Count < pageSize)
+            {
+                break;
+            }
+
+            page++;
         }
 
-        var result = await response.Content.ReadFromJsonAsync<MatchplayTournamentsResponse>(cancellationToken: cancellationToken);
-        var tournaments = result?.Data ?? [];
+        var trimmed = allTournaments
+            .DistinctBy(t => t.TournamentId)
+            .Take(maxEvents)
+            .ToList();
 
-        _cache.Set(cacheKey, tournaments, TimeSpan.FromMinutes(15));
-        return tournaments;
+        _cache.Set(cacheKey, trimmed, TimeSpan.FromMinutes(15));
+        return trimmed;
     }
+
 
 
 

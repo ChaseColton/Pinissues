@@ -165,7 +165,7 @@ namespace Pinissues.Controllers
             ViewBag.PlayerName = playerName;
             ViewBag.Year = year;
 
-            var tournaments = await _matchplay.GetUserTournaments(matchplayUserId, 50, cancellationToken);
+            var tournaments = await _matchplay.GetUserTournaments(matchplayUserId, 500, cancellationToken);
             return View("MatchplayEvents", tournaments);
         }
 
