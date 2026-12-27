@@ -2,6 +2,15 @@
 
 @{
     string playerName = ViewBag.PlayerName as string ?? "Player";
+    string initialYear = ViewBag.Year?.ToString() ?? string.Empty;
+
+    var availableYears = Model
+        .Where(t => !string.IsNullOrWhiteSpace(t.StartUtc) && t.StartUtc.Length >= 4)
+        .Select(t => t.StartUtc![..4])
+        .Distinct()
+        .OrderByDescending(y => y)
+        .ToList();
+
     ViewData["Title"] = $"{playerName} — Match Play Events";
 }
 
@@ -10,7 +19,7 @@
         <h2 class="mb-1">@playerName — Match Play Events</h2>
         <p class="text-muted mb-0">
             Match Play ID: <strong>@ViewBag.MatchplayUserId</strong> |
-            Events Shown: <strong>@Model.Count</strong>
+            Total Events: <strong>@Model.Count</strong>
         </p>
     </div>
 
@@ -33,6 +42,30 @@
         }
     </div>
 </div>
+
+@if (availableYears.Count > 0)
+{
+    <div class="d-flex align-items-center gap-2 mb-3">
+        <div class="input-group input-group-sm" style="max-width: 220px;">
+            <label class="input-group-text" for="mpYearFilter">Year</label>
+            <select id="mpYearFilter" class="form-select">
+                <option value="">All Years (@Model.Count)</option>
+                @foreach (var yr in availableYears)
+                {
+                    int countForYear = Model.Count(t => t.StartUtc != null && t.StartUtc.StartsWith(yr));
+                    if (yr == initialYear)
+                    {
+                        <option value="@yr" selected>@yr (@countForYear)</option>
+                    }
+                    else
+                    {
+                        <option value="@yr">@yr (@countForYear)</option>
+                    }
+                }
+            </select>
+        </div>
+    </div>
+}
 
 <table id="matchplayEventsTable" class="display" style="width:100%">
     <thead>
@@ -89,10 +122,23 @@
 @section Scripts {
     <script>
         $(function () {
-            $('#matchplayEventsTable').DataTable({
+            const table = $('#matchplayEventsTable').DataTable({
                 pageLength: 25,
                 order: [[0, 'desc']]
             });
+
+            function applyYearFilter() {
+                const selectedYear = $('#mpYearFilter').val();
+                // Column 0 is Date (YYYY-MM-DD); regex ^YYYY- matches the year prefix
+                table.column(0).search(selectedYear ? '^' + selectedYear + '-' : '', true, false).draw();
+            }
+
+            $('#mpYearFilter').on('change', applyYearFilter);
+
+            // Apply initial year filter if a year was passed in the query string
+            if ($('#mpYearFilter').val()) {
+                applyYearFilter();
+            }
         });
     </script>
 }
