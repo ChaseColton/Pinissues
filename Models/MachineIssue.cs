@@ -23,6 +23,9 @@ public class MachineIssue
     [Required]
     public string Status { get; set; } = "Open"; // Open, In Progress, Resolved
 
+    [StringLength(255)]
+    public string? PhotoFileName { get; set; }
+
     public DateTime ReportedAt { get; set; } = DateTime.Now;
     public DateTime? ResolvedAt { get; set; }
 }

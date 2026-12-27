@@ -63,6 +63,18 @@ using (var scope = app.Services.CreateScope())
         );
     """);
 
+    try
+{
+    db.Database.ExecuteSqlRaw("""
+        ALTER TABLE "MachineIssues" ADD COLUMN "PhotoFileName" TEXT NULL;
+    """);
+}
+catch
+{
+    // Column already exists
+}
+
+
     if (!db.Machines.Any())
     {
         string[] initialMachines =

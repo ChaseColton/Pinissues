@@ -34,10 +34,10 @@
     <div class="alert alert-danger py-2" role="alert">@TempData["PinError"]</div>
 }
 
-<div class="card mb-4">
+<div class="card mb-4 shadow-sm">
     <div class="card-header"><strong>Report a Machine Issue</strong></div>
     <div class="card-body">
-        <form asp-action="Create" method="post" class="row g-3" id="reportIssueForm">
+        <form asp-action="Create" method="post" enctype="multipart/form-data" class="row g-3" id="reportIssueForm">
             @Html.AntiForgeryToken()
             <div class="col-md-3">
                 <select id="machineSelect" name="MachineName" class="form-select" required>
@@ -54,81 +54,108 @@
                        placeholder="Enter machine name"
                        maxlength="100" />
             </div>
-            <div class="col-md-5">
+            <div class="col-md-4">
                 <input name="Description" class="form-control" placeholder="Describe the issue (e.g., weak left flipper, ball stuck)" required />
             </div>
             <div class="col-md-2">
                 <input name="ReportedBy" class="form-control" placeholder="Your name (optional)" />
             </div>
-            <div class="col-md-2 d-grid align-self-start">
+            <div class="col-md-3">
+                <input type="file" name="photo" accept="image/*" class="form-control" title="Attach photo (optional)" />
+            </div>
+            <div class="col-12 d-flex justify-content-end">
                 <button type="submit" class="btn btn-primary">Submit Issue</button>
             </div>
         </form>
     </div>
 </div>
 
-<div class="btn-group mb-3" role="group">
-    <a asp-action="Index" asp-route-status="Open" class="btn @(selectedStatus == "Open" ? "btn-primary" : "btn-outline-primary")">Open</a>
-    <a asp-action="Index" asp-route-status="Resolved" class="btn @(selectedStatus == "Resolved" ? "btn-primary" : "btn-outline-primary")">Resolved</a>
-    <a asp-action="Index" asp-route-status="All" class="btn @(selectedStatus == "All" ? "btn-primary" : "btn-outline-primary")">All</a>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div class="btn-group" role="group">
+        <a asp-action="Index" asp-route-status="Open" class="btn @(selectedStatus == "Open" ? "btn-primary" : "btn-outline-primary")">Open</a>
+        <a asp-action="Index" asp-route-status="Resolved" class="btn @(selectedStatus == "Resolved" ? "btn-primary" : "btn-outline-primary")">Resolved</a>
+        <a asp-action="Index" asp-route-status="All" class="btn @(selectedStatus == "All" ? "btn-primary" : "btn-outline-primary")">All</a>
+    </div>
+
+    <input type="search" id="issueCardFilter" class="form-control form-control-sm" style="max-width: 260px;" placeholder="Filter by machine or keyword..." />
 </div>
 
-<table id="issuesTable" class="display" style="width:100%">
-    <thead>
-        <tr>
-            <th>Machine</th>
-            <th>Issue</th>
-            <th>Reported By</th>
-            <th>Reported</th>
-            <th>Status</th>
-            @if (isAdmin)
-            {
-                <th>Actions</th>
-            }
-        </tr>
-    </thead>
-    <tbody>
+@if (!Model.Any())
+{
+    <div class="alert alert-light border text-muted" role="alert">
+        No @selectedStatus.ToLowerInvariant() machine issues found.
+    </div>
+}
+else
+{
+    <div id="issuesCardGrid" class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
         @foreach (var item in Model)
         {
-            <tr>
-                <td><strong>@item.MachineName</strong></td>
-                <td>@item.Description</td>
-                <td>@(string.IsNullOrWhiteSpace(item.ReportedBy) ? "-" : item.ReportedBy)</td>
-                <td>@item.ReportedAt.ToString("yyyy-MM-dd")</td>
-                <td>
-                    @if (item.Status == "Open")
-                    {
-                        <span class="badge bg-warning text-dark">Open</span>
-                    }
-                    else
-                    {
-                        <span class="badge bg-success">Resolved</span>
-                        @if (item.ResolvedAt.HasValue)
+            bool isOpen = item.Status == "Open";
+            string borderClass = isOpen ? "border-warning" : "border-success";
+
+            <div class="col issue-card-col" data-search="@($"{item.MachineName} {item.Description} {item.ReportedBy}".ToLowerInvariant())">
+                <div class="card h-100 shadow-sm border-start border-4 @borderClass">
+                    <div class="card-header bg-transparent d-flex justify-content-between align-items-start gap-2">
+                        <h5 class="card-title mb-0 fs-6 fw-bold">@item.MachineName</h5>
+                        @if (isOpen)
                         {
-                            <span class="small text-muted ms-1">(@item.ResolvedAt.Value.ToString("MM/dd"))</span>
+                            <span class="badge bg-warning text-dark">Open</span>
                         }
-                    }
-                </td>
-                @if (isAdmin)
-                {
-                    <td class="text-nowrap">
-                        @if (item.Status == "Open")
+                        else
                         {
-                            <form asp-action="Resolve" asp-route-id="@item.Id" method="post" class="d-inline">
-                                @Html.AntiForgeryToken()
-                                <button type="submit" class="btn btn-sm btn-outline-success">Mark Resolved</button>
-                            </form>
+                            <span class="badge bg-success">Resolved</span>
                         }
-                        <form asp-action="Delete" asp-route-id="@item.Id" method="post" class="d-inline" onsubmit="return confirm('Delete this issue?');">
-                            @Html.AntiForgeryToken()
-                            <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
-                        </form>
-                    </td>
-                }
-            </tr>
+                    </div>
+
+                    <div class="card-body">
+                        <p class="card-text mb-0">@item.Description</p>
+                        @if (!string.IsNullOrWhiteSpace(item.PhotoFileName))
+                        {
+                            string photoUrl = Url.Action("Photo", "Issues", new { fileName = item.PhotoFileName })!;
+                            <div class="mt-2">
+                                <a href="@photoUrl" target="_blank" rel="noopener">
+                                    <img src="@photoUrl"
+                                         alt="Issue photo for @item.MachineName"
+                                         class="img-thumbnail"
+                                         style="max-height: 160px; object-fit: cover;" />
+                                </a>
+                            </div>
+                        }
+                    </div>
+
+                    <div class="card-footer bg-transparent d-flex justify-content-between align-items-center gap-2">
+                        <small class="text-muted">
+                            @(string.IsNullOrWhiteSpace(item.ReportedBy) ? "Anonymous" : item.ReportedBy)
+                            &bull; @item.ReportedAt.ToString("MMM d, yyyy")
+                            @if (!isOpen && item.ResolvedAt.HasValue)
+                            {
+                                <span>(Fixed @item.ResolvedAt.Value.ToString("MMM d"))</span>
+                            }
+                        </small>
+
+                        @if (isAdmin)
+                        {
+                            <div class="d-flex gap-1 text-nowrap">
+                                @if (isOpen)
+                                {
+                                    <form asp-action="Resolve" asp-route-id="@item.Id" method="post" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn btn-sm btn-outline-success">Resolve</button>
+                                    </form>
+                                }
+                                <form asp-action="Delete" asp-route-id="@item.Id" method="post" class="d-inline" onsubmit="return confirm('Delete this issue?');">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                                </form>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
         }
-    </tbody>
-</table>
+    </div>
+}
 
 @if (isAdmin)
 {
@@ -167,15 +194,6 @@
 @section Scripts {
     <script>
         $(function () {
-            $('#issuesTable').DataTable({
-                pageLength: 25,
-                order: [[3, 'desc']]
-                @if (isAdmin)
-                {
-                        <text>, columnDefs: [{ orderable: false, targets: 5 }]</text>
-                }
-            });
-
             $('#machineSelect').on('change', function () {
                 const isOther = $(this).val() === '__OTHER__';
                 const $custom = $('#customMachineInput');
@@ -187,6 +205,14 @@
                     $custom.addClass('d-none').prop('required', false).removeAttr('name').val('');
                     $(this).attr('name', 'MachineName');
                 }
+            });
+
+            $('#issueCardFilter').on('input', function () {
+                const term = $(this).val().toLowerCase().trim();
+                $('.issue-card-col').each(function () {
+                    const text = $(this).data('search') || '';
+                    $(this).toggle(!term || text.includes(term));
+                });
             });
         });
     </script>
