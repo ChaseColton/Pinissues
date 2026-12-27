@@ -11,7 +11,6 @@ builder.Services.AddMemoryCache(); // <-- Add this line for IMemoryCache
 
 // Add this line:
 builder.Services.AddHttpClient<IfpaService>();
-builder.Services.AddHttpClient<IfpaService>();
 builder.Services.AddHttpClient<IfpaPlayerCardService>();
 builder.Services.AddHttpClient<MatchplayService>();
 
@@ -85,6 +84,19 @@ using (var scope = app.Services.CreateScope())
         // Column already exists
     }
 
+    db.Database.ExecuteSqlRaw("""
+    CREATE TABLE IF NOT EXISTS "HighScores" (
+        "Id" INTEGER NOT NULL CONSTRAINT "PK_HighScores" PRIMARY KEY AUTOINCREMENT,
+        "MachineName" TEXT NOT NULL,
+        "PlayerName" TEXT NOT NULL,
+        "Score" INTEGER NOT NULL,
+        "DateAchieved" TEXT NOT NULL,
+        "PhotoFileName" TEXT NULL,
+        "CreatedAt" TEXT NOT NULL
+    );
+    """);
+
+
 
 
     if (!db.Machines.Any())
@@ -110,7 +122,6 @@ using (var scope = app.Services.CreateScope())
         db.SaveChanges();
     }
 }
-
 
 
 

@@ -10,4 +10,7 @@ public class AppDbContext : DbContext
 
     public DbSet<MachineIssue> MachineIssues => Set<MachineIssue>();
     public DbSet<PinballMachine> Machines => Set<PinballMachine>();
+
+    public DbSet<HighScore> HighScores => Set<HighScore>();
+
 }
