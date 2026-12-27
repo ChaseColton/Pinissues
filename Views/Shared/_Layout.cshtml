@@ -27,7 +27,7 @@
 
 
                     @{
-                        var pinballIssuesUrl = string.Join(".", "https://gray-wave-0e87c8b10", "1", "azurestaticapps", "net");
+                        // var pinballIssuesUrl = string.Join(".", "https:gray-wave-0e87c8b10", "1", "azurestaticapps", "net");
                         var recipesUrl = string.Join("/", string.Join(".", "https://gray-beach-06f300d10", "1", "azurestaticapps", "net"), "recipes");
                     }
                     <ul class="navbar-nav flex-grow-1">
@@ -37,14 +37,14 @@
                         <li class="nav-item">
                             <a class="nav-link text-dark" asp-controller="Ifpa" asp-action="RegionRankings">Iowa Rankings</a>
                         </li>
-                        <li class="nav-item">
+@*                         <li class="nav-item">
                             <a class="nav-link text-dark"
                                href="@pinballIssuesUrl"
                                target="_blank"
                                rel="noopener noreferrer">
                                 Open Pinball Issues
                             </a>
-                        </li>
+                        </li> *@
 
                         <li class="nav-item">
                             <a class="nav-link text-dark" asp-controller="Issues" asp-action="Index">Pinball Issues (Time Out)</a>
