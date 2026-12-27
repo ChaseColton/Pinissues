@@ -25,6 +25,8 @@
                 .ToTitleCase(Model.Status.Replace("_", " "))
     };
 
+    string matchplayUrl = string.Join("/", "https://app.matchplay.events", "tournaments", Model.TournamentId);
+
     ViewData["Title"] = $"{displayTitle} Results";
 }
 
@@ -48,15 +50,6 @@
         </p>
     </div>
 
-
-
-    @{
-        string matchplayUrl = string.Join("/", "https://app.matchplay.events", "tournaments", Model.TournamentId);
-    }
-
-
-
-
     <div class="d-flex gap-2">
         <a href="@matchplayUrl"
            target="_blank"
@@ -65,8 +58,19 @@
             View on Match Play
         </a>
 
-
-        @if (ViewBag.IfpaPlayerId != null)
+        @if (ViewBag.MatchplayUserId != null)
+        {
+            <a asp-controller="Ifpa"
+               asp-action="MatchplayEvents"
+               asp-route-matchplayUserId="@ViewBag.MatchplayUserId"
+               asp-route-ifpaPlayerId="@ViewBag.IfpaPlayerId"
+               asp-route-playerName="@ViewBag.PlayerName"
+               asp-route-year="@ViewBag.Year"
+               class="btn btn-outline-secondary">
+                &larr; Back to Match Play Events
+            </a>
+        }
+        else if (ViewBag.IfpaPlayerId != null)
         {
             <a asp-controller="Ifpa"
                asp-action="Player"

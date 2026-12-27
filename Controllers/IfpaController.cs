@@ -138,14 +138,6 @@ namespace Pinissues.Controllers
             try
             {
                 var details = await _ifpaCurrent.GetPlayerDetails(playerId, cancellationToken);
-
-                var profile = details.Player.FirstOrDefault();
-                if (int.TryParse(profile?.MatchplayEvents?.Id, out int mpUserId))
-                {
-                    ViewBag.MatchplayProfile = await _matchplay.GetUserProfile(mpUserId, cancellationToken);
-                    ViewBag.MatchplayTournaments = await _matchplay.GetUserTournaments(mpUserId, 25, cancellationToken);
-                }
-
                 return View("Player", details);
             }
             catch (HttpRequestException ex) when (
@@ -160,17 +152,35 @@ namespace Pinissues.Controllers
             }
         }
 
+        [HttpGet("matchplay-events/{matchplayUserId:int}")]
+        public async Task<IActionResult> MatchplayEvents(
+            int matchplayUserId,
+            [FromQuery] int? ifpaPlayerId = null,
+            [FromQuery] string? playerName = null,
+            [FromQuery] int? year = null,
+            CancellationToken cancellationToken = default)
+        {
+            ViewBag.MatchplayUserId = matchplayUserId;
+            ViewBag.IfpaPlayerId = ifpaPlayerId;
+            ViewBag.PlayerName = playerName;
+            ViewBag.Year = year;
 
-
+            var tournaments = await _matchplay.GetUserTournaments(matchplayUserId, 50, cancellationToken);
+            return View("MatchplayEvents", tournaments);
+        }
 
         [HttpGet("matchplay-tournament/{tournamentId:int}")]
         public async Task<IActionResult> MatchplayTournament(
-    int tournamentId,
-    [FromQuery] int? ifpaPlayerId = null,
-    [FromQuery] int? year = null,
-    CancellationToken cancellationToken = default)
+            int tournamentId,
+            [FromQuery] int? matchplayUserId = null,
+            [FromQuery] int? ifpaPlayerId = null,
+            [FromQuery] string? playerName = null,
+            [FromQuery] int? year = null,
+            CancellationToken cancellationToken = default)
         {
+            ViewBag.MatchplayUserId = matchplayUserId;
             ViewBag.IfpaPlayerId = ifpaPlayerId;
+            ViewBag.PlayerName = playerName;
             ViewBag.Year = year;
 
             var results = await _matchplay.GetTournamentResults(tournamentId, cancellationToken);
@@ -185,10 +195,6 @@ namespace Pinissues.Controllers
 
             return View("MatchplayTournament", results);
         }
-
-
-
-
 
 
         [HttpGet("upcoming-tournaments")]
@@ -220,8 +226,5 @@ namespace Pinissues.Controllers
                 });
             }
         }
-
-
-
     }
 }

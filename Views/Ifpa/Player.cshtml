@@ -5,7 +5,6 @@
     var p = Model.Player.FirstOrDefault();
     var stats = p?.PlayerStats?.System?.Open;
     var matchplayId = p?.MatchplayEvents?.Id;
-    var mpTournaments = ViewBag.MatchplayTournaments as List<MatchplayTournamentItem>;
 
     var fullName = p is not null
         ? $"{p.FirstName} {p.LastName}".Trim()
@@ -40,7 +39,7 @@
         </div>
     </div>
 
-    <div class="d-flex gap-2">
+    <div class="d-flex flex-wrap gap-2">
         @if (!string.IsNullOrWhiteSpace(matchplayId))
         {
             string matchplayProfileUrl = string.Join("/", "https://app.matchplay.events", "users", Uri.EscapeDataString(matchplayId));
@@ -50,6 +49,16 @@
                rel="noopener"
                class="btn btn-outline-info">
                 Match Play Profile
+            </a>
+
+            <a asp-controller="Ifpa"
+               asp-action="MatchplayEvents"
+               asp-route-matchplayUserId="@matchplayId"
+               asp-route-ifpaPlayerId="@p?.PlayerId"
+               asp-route-playerName="@fullName"
+               asp-route-year="@ViewBag.Year"
+               class="btn btn-outline-info">
+                Match Play Events
             </a>
         }
         @if (p?.PlayerId > 0)
@@ -63,9 +72,6 @@
                 IFPA Profile
             </a>
         }
-
- 
-
 
         <a asp-controller="Ifpa" asp-action="RegionRankings" class="btn btn-outline-secondary">
             &larr; Back to Rankings
@@ -140,60 +146,5 @@
                 </tr>
             }
         </tbody>
-    </table>
-}
-
-@if (mpTournaments?.Any() == true)
-{
-    <h4 class="mt-4">Recent Match Play Tournaments</h4>
-    <table id="matchplayTournamentsTable" class="table table-striped table-hover">
-        <thead>
-            <tr>
-                <th>Date</th>
-                <th>Tournament</th>
-                <th>Format</th>
-                <th>Status</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var t in mpTournaments)
-            {
-                var formattedType = t.Type?.ToLowerInvariant() switch
-                {
-                    "group_bracket" => "Group Bracket",
-                    "group_matchplay" => "Group Match Play",
-                    "golf" => "Golf",
-                    null or "" => "-",
-                    _ => System.Globalization.CultureInfo.CurrentCulture.TextInfo
-                    .ToTitleCase(t.Type.Replace("_", " "))
-                };
-
-                var formattedStatus = t.Status?.ToLowerInvariant() switch
-                {
-                    "completed" => "Completed",
-                    "started" => "In Progress",
-                    "planned" => "Planned",
-                    null or "" => "-",
-                    _ => System.Globalization.CultureInfo.CurrentCulture.TextInfo
-                    .ToTitleCase(t.Status.Replace("_", " "))
-                };
-
-                <tr>
-                    <td>@(t.StartUtc?.Length >= 10 ? t.StartUtc[..10] : t.StartUtc)</td>
-                    <td>
-                        <a asp-controller="Ifpa"
-                           asp-action="MatchplayTournament"
-                           asp-route-tournamentId="@t.TournamentId"
-                           asp-route-ifpaPlayerId="@p?.PlayerId"
-                           asp-route-year="@ViewBag.Year">
-                            @t.Name
-                        </a>
-                    </td>
-                    <td>@formattedType</td>
-                    <td>@formattedStatus</td>
-                </tr>
-            }
-        </tbody>
-
     </table>
 }
