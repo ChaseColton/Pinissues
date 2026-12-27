@@ -11,81 +11,33 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <h2 class="mb-0">Time Out Pinball — Machine Issues</h2>
 
-    @if (isAdmin)
-    {
-        <form asp-action="Lock" method="post" class="d-flex align-items-center gap-2">
-            @Html.AntiForgeryToken()
-            <span class="badge bg-success">Admin Unlocked</span>
-            <button type="submit" class="btn btn-sm btn-outline-secondary">Lock</button>
-            <a asp-action="DownloadBackup" class="btn btn-sm btn-outline-secondary">Download DB Backup</a>
-        </form>
-    }
-    else
-    {
-        <form asp-action="Unlock" method="post" class="input-group input-group-sm" style="max-width: 230px;">
-            @Html.AntiForgeryToken()
-            <input type="password" name="pin" class="form-control" placeholder="Admin PIN" required />
-            <button type="submit" class="btn btn-outline-secondary">Unlock</button>
-        </form>
-    }
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <a href="#reportIssueCard" class="btn btn-sm btn-primary fw-semibold">+ Report Issue</a>
+
+        @if (isAdmin)
+        {
+            <form asp-action="Lock" method="post" class="d-flex align-items-center gap-2">
+                @Html.AntiForgeryToken()
+                <span class="badge bg-success">Admin Unlocked</span>
+                <button type="submit" class="btn btn-sm btn-outline-secondary">Lock</button>
+                <a asp-action="DownloadBackup" class="btn btn-sm btn-outline-secondary">Download DB Backup</a>
+            </form>
+        }
+        else
+        {
+            <form asp-action="Unlock" method="post" class="input-group input-group-sm" style="max-width: 230px;">
+                @Html.AntiForgeryToken()
+                <input type="password" name="pin" class="form-control" placeholder="Admin PIN" required />
+                <button type="submit" class="btn btn-outline-secondary">Unlock</button>
+            </form>
+        }
+    </div>
 </div>
 
 @if (TempData["PinError"] != null)
 {
     <div class="alert alert-danger py-2" role="alert">@TempData["PinError"]</div>
 }
-
-<div class="card mb-4 shadow border-primary border-2">
-    <div class="card-header bg-primary text-white py-2">
-        <strong class="fs-6">+ Report a Machine Issue</strong>
-    </div>
-    <div class="card-body bg-light">
-        <form asp-action="Create" method="post" enctype="multipart/form-data" class="row g-3" id="reportIssueForm">
-            @Html.AntiForgeryToken()
-            <div class="col-md-3">
-                <label for="machineSelect" class="form-label fw-semibold mb-1">Machine</label>
-                <select id="machineSelect" name="MachineName" class="form-select border-secondary" required>
-                    <option value="" selected disabled>Select a machine...</option>
-                    @foreach (var machine in machines)
-                    {
-                        <option value="@machine.Name">@machine.Name</option>
-                    }
-                    <option value="__OTHER__">Other (not listed)...</option>
-                </select>
-                <input type="text"
-                       id="customMachineInput"
-                       class="form-control border-secondary mt-2 d-none"
-                       placeholder="Enter machine name"
-                       maxlength="100" />
-            </div>
-            <div class="col-md-2">
-                <label for="categorySelect" class="form-label fw-semibold mb-1">Severity</label>
-                <select id="categorySelect" name="Category" class="form-select border-secondary" required>
-                    <option value="Information">Information</option>
-                    <option value="Low">Low</option>
-                    <option value="Medium" selected>Medium</option>
-                    <option value="High">High</option>
-                </select>
-            </div>
-            <div class="col-md-4">
-                <label for="descriptionInput" class="form-label fw-semibold mb-1">Issue Description</label>
-                <input id="descriptionInput" name="Description" class="form-control border-secondary" placeholder="e.g., weak left flipper, ball stuck" required />
-            </div>
-            <div class="col-md-3">
-                <label for="reportedByInput" class="form-label fw-semibold mb-1">Your Name <span class="text-muted fw-normal">(optional)</span></label>
-                <input id="reportedByInput" name="ReportedBy" class="form-control border-secondary" placeholder="Your name" />
-            </div>
-            <div class="col-md-6">
-                <label for="photoInput" class="form-label fw-semibold mb-1">Photo <span class="text-muted fw-normal">(optional)</span></label>
-                <input id="photoInput" type="file" name="photo" accept="image/*" class="form-control border-secondary" />
-            </div>
-            <div class="col-md-6 d-flex justify-content-end align-items-end">
-                <button type="submit" class="btn btn-primary fw-semibold px-4">Submit Issue</button>
-            </div>
-        </form>
-    </div>
-</div>
-
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div class="btn-group" role="group">
@@ -214,7 +166,56 @@ else
     </div>
 }
 
-
+<div id="reportIssueCard" class="card mt-4 mb-4 shadow border-primary border-2">
+    <div class="card-header bg-primary text-white py-2">
+        <strong class="fs-6">+ Report a Machine Issue</strong>
+    </div>
+    <div class="card-body bg-light">
+        <form asp-action="Create" method="post" enctype="multipart/form-data" class="row g-3" id="reportIssueForm">
+            @Html.AntiForgeryToken()
+            <div class="col-md-3">
+                <label for="machineSelect" class="form-label fw-semibold mb-1">Machine</label>
+                <select id="machineSelect" name="MachineName" class="form-select border-secondary" required>
+                    <option value="" selected disabled>Select a machine...</option>
+                    @foreach (var machine in machines)
+                    {
+                        <option value="@machine.Name">@machine.Name</option>
+                    }
+                    <option value="__OTHER__">Other (not listed)...</option>
+                </select>
+                <input type="text"
+                       id="customMachineInput"
+                       class="form-control border-secondary mt-2 d-none"
+                       placeholder="Enter machine name"
+                       maxlength="100" />
+            </div>
+            <div class="col-md-2">
+                <label for="categorySelect" class="form-label fw-semibold mb-1">Severity</label>
+                <select id="categorySelect" name="Category" class="form-select border-secondary" required>
+                    <option value="Information">Information</option>
+                    <option value="Low">Low</option>
+                    <option value="Medium" selected>Medium</option>
+                    <option value="High">High</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label for="descriptionInput" class="form-label fw-semibold mb-1">Issue Description</label>
+                <input id="descriptionInput" name="Description" class="form-control border-secondary" placeholder="e.g., weak left flipper, ball stuck" required />
+            </div>
+            <div class="col-md-3">
+                <label for="reportedByInput" class="form-label fw-semibold mb-1">Your Name <span class="text-muted fw-normal">(optional)</span></label>
+                <input id="reportedByInput" name="ReportedBy" class="form-control border-secondary" placeholder="Your name" />
+            </div>
+            <div class="col-md-6">
+                <label for="photoInput" class="form-label fw-semibold mb-1">Photo <span class="text-muted fw-normal">(optional)</span></label>
+                <input id="photoInput" type="file" name="photo" accept="image/*" class="form-control border-secondary" />
+            </div>
+            <div class="col-md-6 d-flex justify-content-end align-items-end">
+                <button type="submit" class="btn btn-primary fw-semibold px-4">Submit Issue</button>
+            </div>
+        </form>
+    </div>
+</div>
 
 @if (isAdmin)
 {
@@ -249,7 +250,6 @@ else
         </div>
     </div>
 
-
     <div class="modal fade" id="editIssueModal" tabindex="-1" aria-labelledby="editIssueModalLabel" aria-hidden="true">
         <div class="modal-dialog">
             <div class="modal-content">
@@ -269,7 +269,6 @@ else
                                    class="form-control bg-light text-muted"
                                    readonly />
                         </div>
-
 
                         <div class="row g-2 mb-3">
                             <div class="col-6">
@@ -304,7 +303,6 @@ else
                                    readonly />
                         </div>
 
-
                         <div id="editCurrentPhotoGroup" class="mb-3 d-none">
                             <label class="form-label d-block">Current Photo</label>
                             <img id="editCurrentPhotoPreview" src="" alt="Current issue photo" class="img-thumbnail mb-2" style="max-height: 120px; object-fit: cover;" />
@@ -329,11 +327,6 @@ else
             </div>
         </div>
     </div>
-
-
-
-
-
 }
 
 @section Scripts {
@@ -400,4 +393,3 @@ else
         });
     </script>
 }
-
