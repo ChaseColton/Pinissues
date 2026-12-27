@@ -8,13 +8,13 @@ namespace Pinissues.Controllers
     public class IfpaController : Controller
     {
         private readonly IfpaService _ifpa;
-        private readonly IfpaServiceCurrent _ifpaCurrent;
+        private readonly IfpaService _ifpaCurrent;
         private readonly IfpaPlayerCardService _ifpaPlayerCard;
         private readonly MatchplayService _matchplay;
 
         public IfpaController(
             IfpaService ifpa,
-            IfpaServiceCurrent ifpaCurrent,
+            IfpaService ifpaCurrent,
             IfpaPlayerCardService ifpaPlayerCard,
             MatchplayService matchplay)
         {
@@ -22,13 +22,6 @@ namespace Pinissues.Controllers
             _ifpaCurrent = ifpaCurrent;
             _ifpaPlayerCard = ifpaPlayerCard;
             _matchplay = matchplay;
-        }
-
-        [HttpGet("rankings")]
-        public async Task<IActionResult> GetRankings()
-        {
-            var rankings = await _ifpa.GetRankings();
-            return Ok(rankings);   // DataTables reads this JSON array
         }
 
         // 1. Serves the HTML page (e.g., /api/ifpa/region-rankings)

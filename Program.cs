@@ -11,7 +11,7 @@ builder.Services.AddMemoryCache(); // <-- Add this line for IMemoryCache
 
 // Add this line:
 builder.Services.AddHttpClient<IfpaService>();
-builder.Services.AddHttpClient<IfpaServiceCurrent>();
+builder.Services.AddHttpClient<IfpaService>();
 builder.Services.AddHttpClient<IfpaPlayerCardService>();
 builder.Services.AddHttpClient<MatchplayService>();
 

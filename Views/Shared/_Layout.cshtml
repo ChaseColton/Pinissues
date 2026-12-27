@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - Pinissues</title>
+    <title>@ViewData["Title"] - Iowa Pinball Association (IPA)</title>
 
     <script type="importmap"></script>
 
@@ -14,44 +14,55 @@
 
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/Pinissues.styles.css" asp-append-version="true" />
+
+    <style>
+        .ipa-nav-brand {
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            color: #181c24 !important;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .ipa-nav-pill {
+            background: linear-gradient(135deg, #0d6efd, #0a58ca);
+            color: #ffffff;
+            font-size: 0.72rem;
+            font-weight: 800;
+            padding: 0.25rem 0.52rem;
+            border-radius: 0.4rem;
+            letter-spacing: 0.05em;
+            line-height: 1;
+            box-shadow: 0 2px 5px rgba(13, 110, 253, 0.25);
+        }
+    </style>
 </head>
 <body>
     <header>
         <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
             <div class="container-fluid">
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">Pinissues</a>
+                <a class="navbar-brand ipa-nav-brand" asp-area="" asp-controller="Home" asp-action="Index">
+                    <span class="ipa-nav-pill">IPA</span>
+                    <span class="d-none d-md-inline">Iowa Pinball Association</span>
+                    <span class="d-md-none">Pininformation</span>
+                </a>
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse">
                     <span class="navbar-toggler-icon"></span>
                 </button>
                 <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-
-
                     @{
-                        // var pinballIssuesUrl = string.Join(".", "https:gray-wave-0e87c8b10", "1", "azurestaticapps", "net");
                         var recipesUrl = string.Join("/", string.Join(".", "https://gray-beach-06f300d10", "1", "azurestaticapps", "net"), "recipes");
                     }
                     <ul class="navbar-nav flex-grow-1">
                         <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
-                        </li>
-                        <li class="nav-item">
                             <a class="nav-link text-dark" asp-controller="Ifpa" asp-action="RegionRankings">Iowa Rankings</a>
                         </li>
-@*                         <li class="nav-item">
-                            <a class="nav-link text-dark"
-                               href="@pinballIssuesUrl"
-                               target="_blank"
-                               rel="noopener noreferrer">
-                                Open Pinball Issues
-                            </a>
-                        </li> *@
-
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-controller="Issues" asp-action="Index">Pinball Issues (Time Out)</a>
-                        </li>
-
                         <li class="nav-item">
                             <a class="nav-link text-dark" asp-controller="Ifpa" asp-action="UpcomingTournaments">Upcoming Tournaments</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link text-dark" asp-controller="Issues" asp-action="Index">Pinball Issues (Time Out)</a>
                         </li>
                         <li class="nav-item dropdown">
                             <a class="nav-link dropdown-toggle text-dark"
@@ -74,9 +85,6 @@
                             </ul>
                         </li>
                     </ul>
-
-
-
                 </div>
             </div>
         </nav>
@@ -90,10 +98,9 @@
 
     <footer class="border-top footer text-muted">
         <div class="container">
-            &copy; 2026 - Pinissues
+            &copy; 2026 - Iowa Pinball Association (IPA)
         </div>
     </footer>
-
 
     <!-- jQuery + Bootstrap -->
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
@@ -104,6 +111,7 @@
 
     <!-- ✅ DataTables JS (global) -->
     <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+
 
     @await RenderSectionAsync("Scripts", required: false)
 </body>

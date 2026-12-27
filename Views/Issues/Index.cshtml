@@ -17,6 +17,7 @@
             @Html.AntiForgeryToken()
             <span class="badge bg-success">Admin Unlocked</span>
             <button type="submit" class="btn btn-sm btn-outline-secondary">Lock</button>
+            <a asp-action="DownloadBackup" class="btn btn-sm btn-outline-secondary">Download DB Backup</a>
         </form>
     }
     else

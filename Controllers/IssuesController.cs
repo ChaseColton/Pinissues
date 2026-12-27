@@ -355,4 +355,32 @@ public class IssuesController : Controller
 
         return RedirectToAction(nameof(Index));
     }
+
+
+
+    [HttpGet("backup")]
+    public IActionResult DownloadBackup()
+    {
+        if (!IsAdmin())
+        {
+            return Forbid();
+        }
+
+        string? azureHome = Environment.GetEnvironmentVariable("HOME");
+        string dataDir = !string.IsNullOrWhiteSpace(azureHome)
+            ? Path.Combine(azureHome, "data")
+            : Path.Combine(Directory.GetCurrentDirectory(), "App_Data");
+
+        string dbPath = Path.Combine(dataDir, "pinissues.db");
+        if (!System.IO.File.Exists(dbPath))
+        {
+            return NotFound();
+        }
+
+        // Copy to a temp stream so SQLite isn't locked during download
+        byte[] bytes = System.IO.File.ReadAllBytes(dbPath);
+        string fileName = $"pinissues-backup-{DateTime.Now:yyyyMMdd-HHmm}.db";
+        return File(bytes, "application/x-sqlite3", fileName);
+    }
+
 }
