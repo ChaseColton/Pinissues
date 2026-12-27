@@ -2,37 +2,137 @@
     ViewData["Title"] = "Home Page";
 }
 
-<div class="text-center">
-    <h1 class="display-4">Iowa Pinball Association (IPA)</h1>
-    <p class="lead text-muted mb-4">(for miscellaneous pinformation)</p>
+<style>
+    .ipa-hero-card {
+        background: radial-gradient(circle at top right, #fffdf5 0%, #f8f9fa 55%, #eef2f7 100%);
+        border: 1px solid rgba(13, 110, 253, 0.15);
+        border-radius: 1.25rem;
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.06);
+    }
 
-    <div class="d-grid gap-3 col-10 col-sm-6 col-md-4 mx-auto">
-        <a href="/api/ifpa/region-rankings" class="btn btn-primary btn-lg">
-            View Iowa IFPA Rankings
-        </a>
+    .ipa-eyebrow {
+        display: inline-block;
+        font-size: 0.78rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: #0d6efd;
+        background-color: rgba(13, 110, 253, 0.08);
+        padding: 0.35rem 0.85rem;
+        border-radius: 999px;
+    }
 
-@*         <a href="https://gray-wave-0e87c8b10.1.azurestaticapps.net"
-           target="_blank"
-           rel="noopener noreferrer"
-           class="btn btn-primary btn-lg">
-            Open Pinball Issues
-        </a> *@
+    .ipa-main-title {
+        font-weight: 850;
+        letter-spacing: -0.025em;
+        line-height: 1.12;
+        color: #181c24;
+    }
 
+    .ipa-acronym {
+        display: inline-block;
+        background: linear-gradient(135deg, #0d6efd, #0a58ca);
+        color: #ffffff;
+        font-size: 0.55em;
+        font-weight: 800;
+        vertical-align: middle;
+        padding: 0.2em 0.55em;
+        border-radius: 0.45rem;
+        letter-spacing: 0.04em;
+        margin-left: 0.2rem;
+    }
 
-        <a asp-controller="Issues" asp-action="Index" class="btn btn-primary btn-lg">
-            Pinball Issues (Time Out)
-        </a>
+    .ipa-tagline {
+        font-size: 1.2rem;
+        font-style: italic;
+        color: #495057;
+        border-left: 4px solid #ffc107;
+        padding-left: 0.85rem;
+    }
 
-        <a asp-controller="Ifpa" asp-action="UpcomingTournaments" class="btn btn-primary btn-lg">
-            Upcoming Tournaments
-        </a>
+    .ipa-action-card {
+        transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+        border: 1px solid rgba(0, 0, 0, 0.08);
+        border-radius: 0.9rem;
+    }
 
+        .ipa-action-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 22px rgba(13, 110, 253, 0.12);
+            border-color: #0d6efd;
+        }
+</style>
 
-        <img src="~/images/PinballImage.jpg"
-             alt="Iowa Pinball Association"
-             class="img-fluid rounded mx-auto d-block"
-             style="max-height: 260px;" />
+<div class="container py-4">
+    <!-- Split Hero Header -->
+    <div class="ipa-hero-card p-4 p-md-5 mb-5">
+        <div class="row align-items-center g-4">
+            <div class="col-lg-7 text-center text-lg-start">
+                <span class="ipa-eyebrow mb-3">
+                    Ames &bull; Central Iowa Pinball
+                </span>
 
+                <h1 class="display-4 ipa-main-title mb-3">
+                    Iowa Pinball Association
+                    <span class="ipa-acronym">IPA</span>
+                </h1>
 
+                <p class="ipa-tagline d-inline-block text-start mb-0">
+                    (for miscellaneous pinformation)
+                </p>
+            </div>
+
+            <div class="col-lg-5 text-center">
+                <img src="~/images/PinballImage.jpg"
+                     alt="Iowa Pinball Association"
+                     class="img-fluid rounded-4 shadow-sm"
+                     style="max-height: 250px;" />
+            </div>
+        </div>
+    </div>
+
+    <!-- Navigation Cards -->
+    <div class="row g-4 justify-content-center">
+        <div class="col-md-4">
+            <a asp-controller="Ifpa" asp-action="RegionRankings" class="text-decoration-none text-dark">
+                <div class="card h-100 ipa-action-card p-3">
+                    <div class="card-body d-flex flex-column">
+                        <h5 class="card-title fw-bold text-primary mb-2">Iowa IFPA Rankings</h5>
+                        <p class="card-text text-muted small flex-grow-1">
+                            View NACS standings, player cards, WPPR points, and tournament results across Iowa.
+                        </p>
+                        <span class="fw-semibold text-primary small mt-2">View Rankings &rarr;</span>
+                    </div>
+                </div>
+            </a>
+        </div>
+
+        <div class="col-md-4">
+            <a asp-controller="Ifpa" asp-action="UpcomingTournaments" class="text-decoration-none text-dark">
+                <div class="card h-100 ipa-action-card p-3">
+                    <div class="card-body d-flex flex-column">
+                        <h5 class="card-title fw-bold text-primary mb-2">Upcoming Tournaments</h5>
+                        <p class="card-text text-muted small flex-grow-1">
+                            Browse upcoming IFPA-sanctioned pinball events near Ames and Central Iowa.
+                        </p>
+                        <span class="fw-semibold text-primary small mt-2">See Schedule &rarr;</span>
+                    </div>
+                </div>
+            </a>
+        </div>
+
+        <div class="col-md-4">
+            <a asp-controller="Issues" asp-action="Index" class="text-decoration-none text-dark">
+                <div class="card h-100 ipa-action-card p-3">
+                    <div class="card-body d-flex flex-column">
+                        <h5 class="card-title fw-bold text-primary mb-2">Pinball Issues (Time Out)</h5>
+                        <p class="card-text text-muted small flex-grow-1">
+                            Report machine issues, upload photos, and check current game status at Time Out.
+                        </p>
+                        <span class="fw-semibold text-primary small mt-2">Report or View Issues &rarr;</span>
+                    </div>
+                </div>
+            </a>
+        </div>
     </div>
 </div>
