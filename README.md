@@ -1,7 +1,6 @@
-[BUILD_NOTES.md](https://github.com/user-attachments/files/36944637/BUILD_NOTES.md)
 # Pinissues — Architecture & Build Notes
 
-Reference guide for **Time Out Pinball — Machine Issues & High Scores** (`Pinissues`), built with ASP.NET Core MVC (.NET 9), Entity Framework Core, SQLite, and deployed on Azure App Service.
+Reference guide for **Iowa Pinball Association (IPA)** (`Pinissues`), built with ASP.NET Core MVC (.NET 9), Entity Framework Core, SQLite, and deployed on Azure App Service.
 
 ---
 
