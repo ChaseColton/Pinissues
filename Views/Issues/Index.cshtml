@@ -22,6 +22,14 @@
                 <button type="submit" class="btn btn-sm btn-outline-secondary">Lock</button>
                 <a asp-action="DownloadBackup" class="btn btn-sm btn-outline-secondary">Download DB Backup</a>
             </form>
+
+            <form asp-action="RestoreBackup" method="post" enctype="multipart/form-data"
+                  class="d-flex align-items-center gap-1"
+                  onsubmit="return confirm('Overwrite the live database with this backup file?');">
+                @Html.AntiForgeryToken()
+                <input type="file" name="backupFile" accept=".db,.sqlite,.sqlite3" class="form-control form-control-sm" style="max-width: 210px;" required />
+                <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap">Restore DB</button>
+            </form>
         }
         else
         {
@@ -39,6 +47,11 @@
     <div class="alert alert-danger py-2" role="alert">@TempData["PinError"]</div>
 }
 
+@if (TempData["BackupSuccess"] != null)
+{
+    <div class="alert alert-success py-2" role="alert">@TempData["BackupSuccess"]</div>
+}
+
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div class="btn-group" role="group">
         <a asp-action="Index" asp-route-status="Open" class="btn @(selectedStatus == "Open" ? "btn-primary" : "btn-outline-primary")">Open</a>
@@ -49,7 +62,7 @@
     <div class="d-flex flex-wrap align-items-center gap-3">
         <div class="form-check form-switch mb-0">
             <input class="form-check-input" type="checkbox" role="switch" id="showInfoToggle">
-            <label class="form-check-label small" for="showInfoToggle">Show Information</label>
+            <label class="form-check-label small" for="showInfoToggle">Show Pinformation</label>
         </div>
 
         <input type="search" id="issueCardFilter" class="form-control form-control-sm" style="max-width: 260px;" placeholder="Filter by machine or keyword..." />
@@ -71,6 +84,7 @@ else
             string borderClass = isOpen ? "border-warning" : "border-success";
             string category = string.IsNullOrWhiteSpace(item.Category) ? "Medium" : item.Category;
             bool isInfo = string.Equals(category, "Information", StringComparison.OrdinalIgnoreCase);
+            string categoryLabel = isInfo ? "Pinformation" : category;
             string categoryBadgeClass = category switch
             {
                 "High" => "bg-danger",
@@ -85,12 +99,12 @@ else
 
             <div class="col issue-card-col @(isInfo ? "d-none" : "")"
                  data-category="@category.ToLowerInvariant()"
-                 data-search="@($"{item.MachineName} {category} {item.Description} {item.ReportedBy}".ToLowerInvariant())">
+                 data-search="@($"{item.MachineName} {categoryLabel} {item.Description} {item.ReportedBy}".ToLowerInvariant())">
                 <div class="card h-100 shadow-sm border-start border-4 @borderClass">
                     <div class="card-header bg-transparent d-flex justify-content-between align-items-start gap-2">
                         <h5 class="card-title mb-0 fs-6 fw-bold">@item.MachineName</h5>
                         <div class="d-flex gap-1 flex-shrink-0">
-                            <span class="badge @categoryBadgeClass">@category</span>
+                            <span class="badge @categoryBadgeClass">@categoryLabel</span>
                             @if (isOpen)
                             {
                                 <span class="badge bg-outline-dark border text-dark">Open</span>
@@ -192,7 +206,7 @@ else
             <div class="col-md-2">
                 <label for="categorySelect" class="form-label fw-semibold mb-1">Severity</label>
                 <select id="categorySelect" name="Category" class="form-select border-secondary" required>
-                    <option value="Information">Information</option>
+                    <option value="Information">Pinformation</option>
                     <option value="Low">Low</option>
                     <option value="Medium" selected>Medium</option>
                     <option value="High">High</option>
@@ -274,7 +288,7 @@ else
                             <div class="col-6">
                                 <label for="editCategory" class="form-label">Category</label>
                                 <select id="editCategory" name="category" class="form-select" required>
-                                    <option value="Information">Information</option>
+                                    <option value="Information">Pinformation</option>
                                     <option value="Low">Low</option>
                                     <option value="Medium">Medium</option>
                                     <option value="High">High</option>

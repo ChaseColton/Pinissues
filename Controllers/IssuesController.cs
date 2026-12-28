@@ -1,6 +1,7 @@
 ﻿using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Pinissues.Data;
 using Pinissues.Models;
@@ -32,14 +33,20 @@ public class IssuesController : Controller
 
     private bool IsAdmin() => HttpContext.Session.GetString(AdminSessionKey) == "true";
 
-    private static string GetUploadsDirectory()
+    private static string GetDataDirectory()
     {
         string? azureHome = Environment.GetEnvironmentVariable("HOME");
         string baseDir = !string.IsNullOrWhiteSpace(azureHome)
             ? Path.Combine(azureHome, "data")
             : Path.Combine(Directory.GetCurrentDirectory(), "App_Data");
 
-        string uploadsDir = Path.Combine(baseDir, "uploads");
+        Directory.CreateDirectory(baseDir);
+        return baseDir;
+    }
+
+    private static string GetUploadsDirectory()
+    {
+        string uploadsDir = Path.Combine(GetDataDirectory(), "uploads");
         Directory.CreateDirectory(uploadsDir);
         return uploadsDir;
     }
@@ -69,7 +76,6 @@ public class IssuesController : Controller
                 i.Category == "Information" ? 4 : 5)
             .ThenByDescending(i => i.ReportedAt)
             .ToListAsync();
-
 
         return View(issues);
     }
@@ -272,17 +278,10 @@ public class IssuesController : Controller
             issue.PhotoFileName = null;
         }
 
-        //if (!string.IsNullOrWhiteSpace(machineName))
-        //{
-        //    issue.MachineName = machineName.Trim();
-        //}
-
         if (!string.IsNullOrWhiteSpace(description))
         {
             issue.Description = description.Trim();
         }
-
-        //issue.ReportedBy = string.IsNullOrWhiteSpace(reportedBy) ? null : reportedBy.Trim();
 
         issue.Category = AllowedCategories.TryGetValue((category ?? string.Empty).Trim(), out var validCategory)
             ? validCategory
@@ -332,7 +331,6 @@ public class IssuesController : Controller
     public async Task<IActionResult> Delete(int id)
     {
         if (!IsAdmin())
-
         {
             return Forbid();
         }
@@ -356,31 +354,99 @@ public class IssuesController : Controller
         return RedirectToAction(nameof(Index));
     }
 
-
-
     [HttpGet("backup")]
-    public IActionResult DownloadBackup()
+    public async Task<IActionResult> DownloadBackup()
     {
         if (!IsAdmin())
         {
             return Forbid();
         }
 
-        string? azureHome = Environment.GetEnvironmentVariable("HOME");
-        string dataDir = !string.IsNullOrWhiteSpace(azureHome)
-            ? Path.Combine(azureHome, "data")
-            : Path.Combine(Directory.GetCurrentDirectory(), "App_Data");
-
-        string dbPath = Path.Combine(dataDir, "pinissues.db");
+        string dbPath = Path.Combine(GetDataDirectory(), "pinissues.db");
         if (!System.IO.File.Exists(dbPath))
         {
             return NotFound();
         }
 
-        // Copy to a temp stream so SQLite isn't locked during download
-        byte[] bytes = System.IO.File.ReadAllBytes(dbPath);
+        // Flush any pending WAL transactions into pinissues.db so the downloaded file is 100% up to date
+        await _db.Database.ExecuteSqlRawAsync("PRAGMA wal_checkpoint(TRUNCATE);");
+
+        byte[] bytes = await System.IO.File.ReadAllBytesAsync(dbPath);
         string fileName = $"pinissues-backup-{DateTime.Now:yyyyMMdd-HHmm}.db";
         return File(bytes, "application/x-sqlite3", fileName);
     }
 
+    [HttpPost("restore")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RestoreBackup(IFormFile? backupFile)
+    {
+        if (!IsAdmin())
+        {
+            return Forbid();
+        }
+
+        if (backupFile is null || backupFile.Length == 0)
+        {
+            TempData["PinError"] = "Please select a valid SQLite backup file.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        string dbPath = Path.Combine(GetDataDirectory(), "pinissues.db");
+        string tempUploadPath = Path.Combine(Path.GetTempPath(), $"pinissues_restore_{Guid.NewGuid():N}.db");
+        string safetyBackupPath = $"{dbPath}.pre-restore.bak";
+
+        try
+        {
+            await using (var stream = new FileStream(tempUploadPath, FileMode.Create))
+            {
+                await backupFile.CopyToAsync(stream);
+            }
+
+            // Verify the uploaded file starts with the 16-byte SQLite3 magic header
+            var header = new byte[16];
+            await using (var checkStream = new FileStream(tempUploadPath, FileMode.Open, FileAccess.Read))
+            {
+                if (await checkStream.ReadAsync(header) < 16 ||
+                    Encoding.ASCII.GetString(header) != "SQLite format 3 ")
+                {
+                    TempData["PinError"] = "Invalid file: the uploaded file is not a valid SQLite 3 database.";
+                    return RedirectToAction(nameof(Index));
+                }
+            }
+
+            // Release all open SQLite file locks before swapping files
+            await _db.DisposeAsync();
+            SqliteConnection.ClearAllPools();
+
+            // Keep a local safety copy of the current DB just in case
+            if (System.IO.File.Exists(dbPath))
+            {
+                System.IO.File.Copy(dbPath, safetyBackupPath, overwrite: true);
+            }
+
+            // Remove stale WAL/SHM sidecar files so SQLite does not replay old transactions onto the restored DB
+            string walPath = dbPath + "-wal";
+            string shmPath = dbPath + "-shm";
+            if (System.IO.File.Exists(walPath)) System.IO.File.Delete(walPath);
+            if (System.IO.File.Exists(shmPath)) System.IO.File.Delete(shmPath);
+
+            // Overwrite the active database with the uploaded backup
+            System.IO.File.Copy(tempUploadPath, dbPath, overwrite: true);
+
+            TempData["BackupSuccess"] = "Database backup restored successfully.";
+        }
+        catch (Exception ex)
+        {
+            TempData["PinError"] = $"Database restore failed: {ex.Message}";
+        }
+        finally
+        {
+            if (System.IO.File.Exists(tempUploadPath))
+            {
+                System.IO.File.Delete(tempUploadPath);
+            }
+        }
+
+        return RedirectToAction(nameof(Index));
+    }
 }
