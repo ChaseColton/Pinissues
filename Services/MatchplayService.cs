@@ -1,6 +1,7 @@
-﻿using System.Net.Http.Headers;
-using Microsoft.Extensions.Caching.Memory;
+﻿using Microsoft.Extensions.Caching.Memory;
 using Pinissues.Models;
+using System.Net.Http.Headers;
+using System.Text.Json;
 
 namespace Pinissues.Services;
 
@@ -180,5 +181,146 @@ public class MatchplayService
     }
 
 
+    public async Task<List<MatchplayTournamentItem>> GetUserActiveOrPlannedTournaments(
+    int userId,
+    CancellationToken cancellationToken = default)
+    {
+        string cacheKey = $"matchplay:user:active-planned:{userId}";
+        if (_cache.TryGetValue(cacheKey, out List<MatchplayTournamentItem>? cached) && cached is not null)
+        {
+            return cached;
+        }
+
+        var startedTask = _http.GetAsync($"api/tournaments?played={userId}&status=started&limit=50", cancellationToken);
+        var plannedTask = _http.GetAsync($"api/tournaments?played={userId}&status=planned&limit=50", cancellationToken);
+
+        await Task.WhenAll(startedTask, plannedTask);
+
+        using var startedResponse = startedTask.Result;
+        using var plannedResponse = plannedTask.Result;
+
+        var combined = new List<MatchplayTournamentItem>();
+
+        if (startedResponse.IsSuccessStatusCode)
+        {
+            var started = await startedResponse.Content.ReadFromJsonAsync<MatchplayTournamentsResponse>(
+                cancellationToken: cancellationToken);
+            if (started?.Data is not null)
+            {
+                combined.AddRange(started.Data);
+            }
+        }
+
+        if (plannedResponse.IsSuccessStatusCode)
+        {
+            var planned = await plannedResponse.Content.ReadFromJsonAsync<MatchplayTournamentsResponse>(
+                cancellationToken: cancellationToken);
+            if (planned?.Data is not null)
+            {
+                combined.AddRange(planned.Data);
+            }
+        }
+
+        var distinct = combined
+            .DistinctBy(t => t.TournamentId)
+            .ToList();
+
+        _cache.Set(cacheKey, distinct, TimeSpan.FromSeconds(60));
+        return distinct;
+    }
+
+
+
+    public async Task<MatchplayPlayerDiscoveryResult> DiscoverMatchplayIdsFromRecentTournaments(
+    IEnumerable<int> seedUserIds,
+    int recentTournamentsPerUser = 15,
+    CancellationToken cancellationToken = default)
+    {
+        var tournamentIds = new HashSet<int>();
+
+        foreach (int userId in seedUserIds.Distinct())
+        {
+            var recent = await GetUserTournaments(userId, recentTournamentsPerUser, cancellationToken);
+            foreach (var t in recent)
+            {
+                tournamentIds.Add(t.TournamentId);
+            }
+        }
+
+        var byIfpaId = new Dictionary<int, (int? MatchplayUserId, string? Name)>();
+        var byName = new Dictionary<string, (int? MatchplayUserId, int? IfpaId)>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (int tournamentId in tournamentIds.Take(30))
+        {
+            using var response = await _http.GetAsync(
+                $"api/tournaments/{tournamentId}?includePlayers=true",
+                cancellationToken);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                continue;
+            }
+
+            using var doc = await JsonDocument.ParseAsync(
+                await response.Content.ReadAsStreamAsync(cancellationToken),
+                cancellationToken: cancellationToken);
+
+            if (!doc.RootElement.TryGetProperty("data", out var dataEl) ||
+                !dataEl.TryGetProperty("players", out var playersEl) ||
+                playersEl.ValueKind != JsonValueKind.Array)
+            {
+                continue;
+            }
+
+            foreach (var pEl in playersEl.EnumerateArray())
+            {
+                string? name = pEl.TryGetProperty("name", out var nameEl) && nameEl.ValueKind == JsonValueKind.String
+                    ? nameEl.GetString()?.Trim()
+                    : null;
+
+                int? ifpaId = pEl.TryGetProperty("ifpaId", out var ifpaEl) && ifpaEl.ValueKind == JsonValueKind.Number && ifpaEl.TryGetInt32(out int parsedIfpa) && parsedIfpa > 0
+                    ? parsedIfpa
+                    : null;
+
+                int? claimedBy = pEl.TryGetProperty("claimedBy", out var claimedEl) && claimedEl.ValueKind == JsonValueKind.Number && claimedEl.TryGetInt32(out int parsedClaimed) && parsedClaimed > 0
+                    ? parsedClaimed
+                    : null;
+
+                if (ifpaId.HasValue)
+                {
+                    if (!byIfpaId.TryGetValue(ifpaId.Value, out var existingIfpa) ||
+                        (!existingIfpa.MatchplayUserId.HasValue && claimedBy.HasValue))
+                    {
+                        byIfpaId[ifpaId.Value] = (claimedBy ?? existingIfpa.MatchplayUserId, name ?? existingIfpa.Name);
+                    }
+                }
+
+                if (!string.IsNullOrWhiteSpace(name))
+                {
+                    if (!byName.TryGetValue(name, out var existingName) ||
+                        (!existingName.MatchplayUserId.HasValue && claimedBy.HasValue) ||
+                        (!existingName.IfpaId.HasValue && ifpaId.HasValue))
+                    {
+                        byName[name] = (
+                            claimedBy ?? existingName.MatchplayUserId,
+                            ifpaId ?? existingName.IfpaId);
+                    }
+                }
+            }
+        }
+
+        return new MatchplayPlayerDiscoveryResult(
+            TournamentsScanned: Math.Min(tournamentIds.Count, 30),
+            ByIfpaId: byIfpaId,
+            ByName: byName);
+    }
+
+
+
 
 }
+public record MatchplayPlayerDiscoveryResult(
+    int TournamentsScanned,
+    Dictionary<int, (int? MatchplayUserId, string? Name)> ByIfpaId,
+    Dictionary<string, (int? MatchplayUserId, int? IfpaId)> ByName);
+

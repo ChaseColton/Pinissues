@@ -1,19 +1,9 @@
-﻿@using System.Text.Json
-@using Pinissues.Models
-
+﻿@using Pinissues.Models
 @{
     ViewData["Title"] = "Region Rankings";
     var currentYear = DateTime.UtcNow.Year;
     bool isAdmin = ViewBag.IsAdmin == true;
     var timeOutPlayers = ViewBag.TimeOutPlayers as List<TimeOutPlayer> ?? new List<TimeOutPlayer>();
-
-    var timeOutPlayerJson = JsonSerializer.Serialize(
-        timeOutPlayers.Select(p => new
-        {
-            name = p.Name.Trim().ToLowerInvariant(),
-            ifpaId = p.IfpaId
-        })
-    );
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
@@ -42,6 +32,11 @@
     <div class="alert alert-danger py-2" role="alert">@TempData["PinError"]</div>
 }
 
+@if (TempData["SyncSuccess"] != null)
+{
+    <div class="alert alert-success py-2" role="alert">@TempData["SyncSuccess"]</div>
+}
+
 <div id="errorAlert" class="alert alert-warning d-none" role="alert"></div>
 
 <div class="d-flex flex-wrap align-items-center gap-3" style="margin-bottom: 12px;">
@@ -50,7 +45,7 @@
         <label class="btn btn-outline-primary" for="filterAll">Full List</label>
 
         <input type="radio" class="btn-check" name="listFilter" id="filterCustom" value="custom" autocomplete="off" checked>
-        <label class="btn btn-outline-primary" for="filterCustom">Time Out List (@timeOutPlayers.Count)</label>
+        <label class="btn btn-outline-primary" for="filterCustom">Time Out List</label>
     </div>
 
     <div class="input-group" style="max-width: 220px;">
@@ -58,9 +53,14 @@
         <input type="number" id="yearInput" class="form-control" placeholder="@currentYear" min="2000" max="@(currentYear + 1)" />
         <button type="button" id="loadYearBtn" class="btn btn-primary">Load</button>
     </div>
+
+    @if (isAdmin)
+    {
+        <small class="text-muted">Admin tip: Click any row in the table to prefill the Add / Update Player form below.</small>
+    }
 </div>
 
-<table id="regionTable" class="display" style="width:100%">
+<table id="regionTable" class="display @(isAdmin ? "table-hover" : "")" style="width:100%">
     <thead>
         <tr>
             <th>Rank</th>
@@ -75,50 +75,69 @@
 
 @if (isAdmin)
 {
-    <div class="card border-info mt-4 mb-4">
-        <div class="card-header bg-info bg-opacity-10 d-flex justify-content-between align-items-center">
-            <strong>Manage Time Out Players (Admin)</strong>
-            <span class="badge bg-secondary">@timeOutPlayers.Count players</span>
+    <div id="adminPlayerCard" class="card border-info mt-4 mb-4">
+        <div class="card-header bg-info bg-opacity-10 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="d-flex align-items-center gap-2">
+                <strong>Manage Time Out Players (Admin)</strong>
+                <span class="badge bg-secondary">@timeOutPlayers.Count players</span>
+            </div>
+
+            <form asp-controller="Ifpa" asp-action="SyncMatchplayIds" method="post" class="d-inline">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-sm btn-outline-primary" onclick="this.disabled=true; this.innerText='Scanning...'; this.form.submit();">
+                    Auto-Fill Match Play &amp; IFPA IDs
+                </button>
+            </form>
         </div>
         <div class="card-body">
-            <form asp-controller="Ifpa" asp-action="AddPlayer" method="post" class="row g-2 mb-3">
+            <form id="managePlayerForm" asp-controller="Ifpa" asp-action="AddPlayer" method="post" class="row g-2 mb-2">
                 @Html.AntiForgeryToken()
-                <div class="col-md-5">
-                    <input type="text" name="name" class="form-control form-control-sm" placeholder="Player name" maxlength="100" required />
+                <div class="col-md-4">
+                    <input type="text" id="playerNameInput" name="name" class="form-control form-control-sm" placeholder="Player name" maxlength="100" required />
                 </div>
                 <div class="col-md-3">
-                    <input type="number" name="ifpaId" class="form-control form-control-sm" placeholder="IFPA ID (optional)" min="1" />
+                    <input type="number" id="playerIfpaIdInput" name="ifpaId" class="form-control form-control-sm" placeholder="IFPA ID (optional)" min="1" />
                 </div>
-                <div class="col-md-2 d-grid">
-                    <button type="submit" class="btn btn-sm btn-primary">Add Player</button>
+                <div class="col-md-3">
+                    <input type="number" id="playerMatchplayIdInput" name="matchplayUserId" class="form-control form-control-sm" placeholder="Match Play ID (optional)" min="1" />
+                </div>
+                <div class="col-md-2 d-flex gap-1">
+                    <button type="submit" id="savePlayerBtn" class="btn btn-sm btn-primary flex-grow-1">Add / Update</button>
+                    <button type="button" id="clearPlayerFormBtn" class="btn btn-sm btn-outline-secondary d-none" title="Clear form">Clear</button>
                 </div>
             </form>
 
-            @if (!timeOutPlayers.Any())
-            {
-                <p class="text-muted small mb-0">No Time Out players added yet.</p>
-            }
-            else
-            {
-                <div class="d-flex flex-wrap gap-2">
-                    @foreach (var p in timeOutPlayers)
-                    {
-                        <form asp-controller="Ifpa" asp-action="DeletePlayer" asp-route-id="@p.Id" method="post" class="d-inline" onsubmit="return confirm('Remove @p.Name from Time Out players?');">
-                            @Html.AntiForgeryToken()
-                            <span class="badge bg-light text-dark border d-inline-flex align-items-center gap-2 py-2 px-2">
-                                <span>
-                                    @p.Name
-                                    @if (p.IfpaId.HasValue)
-                                    {
-                                        <span class="text-muted">(#@p.IfpaId)</span>
-                                    }
-                                </span>
-                                <button type="submit" class="btn-close" style="font-size: 0.65rem;" aria-label="Remove @p.Name"></button>
-                            </span>
-                        </form>
-                    }
-                </div>
-            }
+            <div class="small text-muted mb-3">
+                Tip: Click <strong>Auto-Fill Match Play &amp; IFPA IDs</strong> to scan recent Match Play tournaments automatically, or click any row/badge to edit manually.
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+                @foreach (var p in timeOutPlayers)
+                {
+                    <form asp-controller="Ifpa" asp-action="DeletePlayer" asp-route-id="@p.Id" method="post" class="d-inline" onsubmit="return confirm('Remove @p.Name from Time Out players?');">
+                        @Html.AntiForgeryToken()
+                        <span class="badge bg-light text-dark border d-inline-flex align-items-center gap-2 py-2 px-2">
+                            <button type="button"
+                                    class="btn btn-link btn-sm p-0 text-dark text-decoration-none fw-semibold prefill-player-btn"
+                                    data-name="@p.Name"
+                                    data-ifpaid="@(p.IfpaId?.ToString() ?? "")"
+                                    data-matchplayid="@(p.MatchplayUserId?.ToString() ?? "")"
+                                    title="Click to edit @p.Name">
+                                @p.Name
+                                @if (p.IfpaId.HasValue)
+                                {
+                                    <span class="text-muted fw-normal"> &bull; IFPA #@p.IfpaId</span>
+                                }
+                                @if (p.MatchplayUserId.HasValue)
+                                {
+                                    <span class="text-primary fw-normal"> &bull; MP #@p.MatchplayUserId</span>
+                                }
+                            </button>
+                            <button type="submit" class="btn-close" style="font-size: 0.65rem;" aria-label="Remove @p.Name"></button>
+                        </span>
+                    </form>
+                }
+            </div>
         </div>
     </div>
 }
@@ -126,12 +145,27 @@
 @section Scripts {
     <script>
         $(function() {
-            const timeOutPlayers = @Html.Raw(timeOutPlayerJson);
-            const customNames = new Set(timeOutPlayers.map(p => p.name));
-            const customIds = new Set(
-                timeOutPlayers
-                    .filter(p => p.ifpaId !== null && p.ifpaId !== undefined)
+            const isAdmin = @(isAdmin ? "true" : "false");
+
+            const timeOutPlayersData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+                timeOutPlayers.Select(p => new {
+                    name = (p.Name ?? string.Empty).ToLower().Trim(),
+                    ifpaId = p.IfpaId,
+                    matchplayUserId = p.MatchplayUserId
+                })
+            ));
+
+            const customPlayerNames = new Set(timeOutPlayersData.map(p => p.name));
+            const customPlayerIfpaIds = new Set(
+                timeOutPlayersData
+                    .filter(p => p.ifpaId !== null)
                     .map(p => Number(p.ifpaId))
+            );
+            const playerByNameMap = new Map(timeOutPlayersData.map(p => [p.name, p]));
+            const playerByIfpaIdMap = new Map(
+                timeOutPlayersData
+                    .filter(p => p.ifpaId !== null)
+                    .map(p => [Number(p.ifpaId), p])
             );
 
             // Default to the Time Out List
@@ -145,15 +179,15 @@
                     return true;
                 }
 
-                const rowData = settings.aoData[dataIndex]?._aData || {};
-                const rowId = rowData.player_id != null ? Number(rowData.player_id) : null;
-                if (rowId !== null && customIds.has(rowId)) {
+                const rowData = settings.aoData[dataIndex]?._aData;
+                const rowIfpaId = rowData && rowData.player_id ? Number(rowData.player_id) : null;
+                if (rowIfpaId !== null && customPlayerIfpaIds.has(rowIfpaId)) {
                     return true;
                 }
 
-                // Player is at column index 1
+                // Fallback to name match (column index 1)
                 const playerName = (data[1] || '').toLowerCase().trim();
-                return customNames.has(playerName);
+                return customPlayerNames.has(playerName);
             });
 
             const table = $('#regionTable').DataTable({
@@ -220,7 +254,12 @@
                     { data: 'win_count', defaultContent: '0' },
                     { data: 'city', defaultContent: '', visible: false }
                 ],
-                order: [[0, 'asc']]
+                order: [[0, 'asc']],
+                createdRow: function(row) {
+                    if (isAdmin) {
+                        $(row).css('cursor', 'pointer');
+                    }
+                }
             });
 
             $('input[name="listFilter"]').on('change', function() {
@@ -241,6 +280,71 @@
                     e.preventDefault();
                     table.ajax.reload();
                 }
+            });
+
+            function prefillAdminPlayerForm(name, ifpaId, matchplayId, shouldScroll) {
+                $('#playerNameInput').val(name || '');
+                $('#playerIfpaIdInput').val(ifpaId || '');
+                $('#playerMatchplayIdInput').val(matchplayId || '');
+                $('#clearPlayerFormBtn').removeClass('d-none');
+
+                const targetCard = document.getElementById('adminPlayerCard');
+                if (shouldScroll && targetCard) {
+                    targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+
+                if (!ifpaId) {
+                    $('#playerIfpaIdInput').focus();
+                } else {
+                    $('#playerMatchplayIdInput').focus();
+                }
+            }
+
+            if (isAdmin) {
+                // Click any row in the rankings table (ignoring clicks directly on player/event links)
+                $('#regionTable tbody').on('click', 'tr', function(e) {
+                    if ($(e.target).closest('a').length) {
+                        return;
+                    }
+
+                    const rowData = table.row(this).data();
+                    if (!rowData) {
+                        return;
+                    }
+
+                    const rawName = (rowData.player_name || '').trim();
+                    const normalizedName = rawName.toLowerCase();
+                    const rowIfpaId = rowData.player_id ? Number(rowData.player_id) : null;
+
+                    // Preserve any existing Match Play ID if this player is already in Time Out Players
+                    const existing = (rowIfpaId !== null && playerByIfpaIdMap.get(rowIfpaId))
+                        || playerByNameMap.get(normalizedName);
+
+                    const existingMatchplayId = existing && existing.matchplayUserId
+                        ? existing.matchplayUserId
+                        : '';
+
+                    prefillAdminPlayerForm(rawName, rowIfpaId || '', existingMatchplayId, true);
+                });
+            }
+
+            // Click a player badge to prefill the Admin Add / Update form
+            $(document).on('click', '.prefill-player-btn', function() {
+                const $btn = $(this);
+                prefillAdminPlayerForm(
+                    $btn.data('name'),
+                    $btn.data('ifpaid'),
+                    $btn.data('matchplayid'),
+                    false
+                );
+            });
+
+            $('#clearPlayerFormBtn').on('click', function() {
+                $('#playerNameInput').val('');
+                $('#playerIfpaIdInput').val('');
+                $('#playerMatchplayIdInput').val('');
+                $(this).addClass('d-none');
+                $('#playerNameInput').focus();
             });
         });
     </script>

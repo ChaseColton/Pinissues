@@ -100,8 +100,19 @@ using (var scope = app.Services.CreateScope())
     CREATE TABLE IF NOT EXISTS TimeOutPlayers (
         Id INTEGER PRIMARY KEY AUTOINCREMENT,
         Name TEXT NOT NULL,
-        IfpaId INTEGER NULL
+        IfpaId INTEGER NULL,
+        MatchplayUserId INTEGER NULL
     );");
+
+    try
+    {
+        db.Database.ExecuteSqlRaw("ALTER TABLE TimeOutPlayers ADD COLUMN MatchplayUserId INTEGER NULL;");
+    }
+    catch
+    {
+        // Column already exists
+    }
+
 
     if (!db.TimeOutPlayers.Any())
     {

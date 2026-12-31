@@ -11,4 +11,6 @@ public class TimeOutPlayer
     public string Name { get; set; } = string.Empty;
 
     public int? IfpaId { get; set; }
+
+    public int? MatchplayUserId { get; set; }
 }

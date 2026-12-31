@@ -1,0 +1,104 @@
+﻿@using Pinissues.Models
+@model List<TimeOutMatchplayTournamentViewModel>
+
+@{
+    ViewData["Title"] = "Time Out Match Play Events";
+    int linkedCount = ViewBag.LinkedPlayerCount ?? 0;
+    int totalCount = ViewBag.TotalPlayerCount ?? 0;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h2 class="mb-0">Time Out — Match Play Events</h2>
+        <small class="text-muted">
+            In-progress &amp; planned tournaments for @linkedCount of @totalCount Time Out players with linked Match Play IDs
+        </small>
+    </div>
+    <a asp-controller="Ifpa" asp-action="RegionRankings" class="btn btn-sm btn-outline-secondary">
+        Manage Players on Iowa Rankings
+    </a>
+</div>
+
+@if (linkedCount == 0)
+{
+    <div class="alert alert-info" role="alert">
+        No Time Out players have a Match Play User ID linked yet. Unlock Admin on the
+        <a asp-controller="Ifpa" asp-action="RegionRankings" class="alert-link">Iowa Rankings</a>
+        page to add Match Play IDs.
+    </div>
+}
+else if (!Model.Any())
+{
+    <div class="alert alert-light border text-muted" role="alert">
+        No planned or in-progress Match Play tournaments found for Time Out players right now.
+    </div>
+}
+else
+{
+    <div class="row row-cols-1 row-cols-md-2 g-3">
+        @foreach (var tournament in Model)
+        {
+            bool isStarted = string.Equals(tournament.Status, "started", StringComparison.OrdinalIgnoreCase);
+            string borderClass = isStarted ? "border-success" : "border-primary";
+            string badgeClass = isStarted ? "bg-success" : "bg-primary";
+            string statusLabel = isStarted ? "In Progress" : "Planned";
+
+            <div class="col">
+                <div class="card h-100 shadow-sm border-start border-4 @borderClass">
+                    <div class="card-header bg-transparent d-flex justify-content-between align-items-start gap-2">
+                        <h5 class="card-title mb-0 fs-6 fw-bold">
+                            <a asp-controller="Ifpa"
+                               asp-action="MatchplayTournament"
+                               asp-route-tournamentId="@tournament.TournamentId"
+                               class="text-decoration-none">
+                                @tournament.Name
+                            </a>
+                        </h5>
+                        <span class="badge @badgeClass flex-shrink-0">@statusLabel</span>
+                    </div>
+
+                    <div class="card-body">
+                        @if (tournament.StartUtc.HasValue)
+                        {
+                            <div class="small text-muted mb-2">
+                                Start: @tournament.StartUtc.Value.ToLocalTime().ToString("ddd, MMM d, yyyy h:mm tt")
+                            </div>
+                        }
+
+                        <div class="small fw-semibold mb-1">
+                            Time Out Players (@tournament.Participants.Count):
+                        </div>
+                        <div class="d-flex flex-wrap gap-1">
+                            @foreach (var p in tournament.Participants)
+                            {
+                                <a asp-controller="Ifpa"
+                                   asp-action="MatchplayEvents"
+                                   asp-route-matchplayUserId="@p.MatchplayUserId"
+                                   asp-route-ifpaPlayerId="@p.IfpaId"
+                                   asp-route-playerName="@p.Name"
+                                   class="badge bg-light text-dark border text-decoration-none">
+                                    @p.Name
+                                </a>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="card-footer bg-transparent d-flex justify-content-between align-items-center">
+                        <a asp-controller="Ifpa"
+                           asp-action="MatchplayTournament"
+                           asp-route-tournamentId="@tournament.TournamentId"
+                           class="btn btn-sm btn-outline-primary">
+                            View Standings
+                        </a>
+                        <a href="https://app.matchplay.events/tournaments/@tournament.TournamentId"
+                           target="_blank"
+                           rel="noopener"
+                           class="small text-muted">
+                            Open on Match Play &nearr;
+                        </a>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}

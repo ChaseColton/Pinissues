@@ -1,4 +1,5 @@
-﻿using System.Security.Cryptography;
+﻿using System.Globalization;
+using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -19,6 +20,7 @@ namespace Pinissues.Controllers
         private readonly IConfiguration _config;
 
         private const string AdminSessionKey = "IssuesAdminUnlocked";
+        private const int DefaultSeedMatchplayUserId = 35055; // Chase Colton
 
         public IfpaController(
             IfpaService ifpa,
@@ -56,7 +58,7 @@ namespace Pinissues.Controllers
         {
             var players = await _db.TimeOutPlayers
                 .OrderBy(p => p.Name)
-                .Select(p => new { p.Id, p.Name, p.IfpaId })
+                .Select(p => new { p.Id, p.Name, p.IfpaId, p.MatchplayUserId })
                 .ToListAsync();
 
             return Ok(players);
@@ -95,7 +97,7 @@ namespace Pinissues.Controllers
 
         [HttpPost("players/add")]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> AddPlayer(string name, int? ifpaId)
+        public async Task<IActionResult> AddPlayer(string name, int? ifpaId, int? matchplayUserId)
         {
             if (!IsAdmin())
             {
@@ -105,18 +107,25 @@ namespace Pinissues.Controllers
             string trimmed = (name ?? string.Empty).Trim();
             if (!string.IsNullOrWhiteSpace(trimmed))
             {
-                bool exists = await _db.TimeOutPlayers
-                    .AnyAsync(p => p.Name.ToLower() == trimmed.ToLower());
+                var existing = await _db.TimeOutPlayers
+                    .FirstOrDefaultAsync(p => p.Name.ToLower() == trimmed.ToLower());
 
-                if (!exists)
+                if (existing is not null)
+                {
+                    if (ifpaId.HasValue) existing.IfpaId = ifpaId;
+                    if (matchplayUserId.HasValue) existing.MatchplayUserId = matchplayUserId;
+                }
+                else
                 {
                     _db.TimeOutPlayers.Add(new TimeOutPlayer
                     {
                         Name = trimmed,
-                        IfpaId = ifpaId
+                        IfpaId = ifpaId,
+                        MatchplayUserId = matchplayUserId
                     });
-                    await _db.SaveChangesAsync();
                 }
+
+                await _db.SaveChangesAsync();
             }
 
             return RedirectToAction(nameof(RegionRankings));
@@ -139,6 +148,145 @@ namespace Pinissues.Controllers
             }
 
             return RedirectToAction(nameof(RegionRankings));
+        }
+
+        [HttpPost("players/sync-matchplay")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SyncMatchplayIds(CancellationToken cancellationToken = default)
+        {
+            if (!IsAdmin())
+            {
+                return Forbid();
+            }
+
+            var players = await _db.TimeOutPlayers.ToListAsync(cancellationToken);
+            if (players.Count == 0)
+            {
+                TempData["PinError"] = "No Time Out players found to sync.";
+                return RedirectToAction(nameof(RegionRankings));
+            }
+
+            var seedUserIds = players
+                .Where(p => p.MatchplayUserId.HasValue && p.MatchplayUserId.Value > 0)
+                .Select(p => p.MatchplayUserId!.Value)
+                .Distinct()
+                .ToList();
+
+            if (seedUserIds.Count == 0)
+            {
+                seedUserIds.Add(DefaultSeedMatchplayUserId);
+            }
+
+            var discovery = await _matchplay.DiscoverMatchplayIdsFromRecentTournaments(
+                seedUserIds,
+                recentTournamentsPerUser: 15,
+                cancellationToken: cancellationToken);
+
+            int updatedCount = 0;
+
+            foreach (var player in players)
+            {
+                bool changed = false;
+
+                if (player.IfpaId.HasValue && discovery.ByIfpaId.TryGetValue(player.IfpaId.Value, out var byIfpa))
+                {
+                    if (!player.MatchplayUserId.HasValue && byIfpa.MatchplayUserId.HasValue)
+                    {
+                        player.MatchplayUserId = byIfpa.MatchplayUserId;
+                        changed = true;
+                    }
+                }
+
+                if (!string.IsNullOrWhiteSpace(player.Name) &&
+                    discovery.ByName.TryGetValue(player.Name.Trim(), out var byName))
+                {
+                    if (!player.MatchplayUserId.HasValue && byName.MatchplayUserId.HasValue)
+                    {
+                        player.MatchplayUserId = byName.MatchplayUserId;
+                        changed = true;
+                    }
+
+                    if (!player.IfpaId.HasValue && byName.IfpaId.HasValue)
+                    {
+                        player.IfpaId = byName.IfpaId;
+                        changed = true;
+                    }
+                }
+
+                if (changed)
+                {
+                    updatedCount++;
+                }
+            }
+
+            if (updatedCount > 0)
+            {
+                await _db.SaveChangesAsync(cancellationToken);
+            }
+
+            TempData["SyncSuccess"] = $"Scanned {discovery.TournamentsScanned} recent Match Play tournaments and updated {updatedCount} player(s).";
+            return RedirectToAction(nameof(RegionRankings));
+        }
+
+        [HttpGet("timeout-matchplay")]
+        public async Task<IActionResult> TimeOutMatchplay(CancellationToken cancellationToken = default)
+        {
+            var linkedPlayers = await _db.TimeOutPlayers
+                .Where(p => p.MatchplayUserId.HasValue)
+                .OrderBy(p => p.Name)
+                .ToListAsync(cancellationToken);
+
+            var tasks = linkedPlayers.Select(async player =>
+            {
+                var events = await _matchplay.GetUserActiveOrPlannedTournaments(
+                    player.MatchplayUserId!.Value,
+                    cancellationToken);
+
+                return new { Player = player, Events = events };
+            });
+
+            var results = await Task.WhenAll(tasks);
+
+            var grouped = results
+                .SelectMany(r => r.Events.Select(t => new { r.Player, Tournament = t }))
+                .GroupBy(x => x.Tournament.TournamentId)
+                .Select(g =>
+                {
+                    var first = g.First().Tournament;
+                    DateTime? parsedStart = DateTime.TryParse(
+                        first.StartUtc,
+                        CultureInfo.InvariantCulture,
+                        DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal,
+                        out var dt)
+                        ? dt
+                        : null;
+
+                    return new TimeOutMatchplayTournamentViewModel
+                    {
+                        TournamentId = first.TournamentId,
+                        Name = first.Name,
+                        Status = first.Status,
+                        StartUtc = parsedStart,
+                        Participants = g
+                            .Select(x => new TimeOutParticipantSummary
+                            {
+                                Name = x.Player.Name,
+                                IfpaId = x.Player.IfpaId,
+                                MatchplayUserId = x.Player.MatchplayUserId!.Value
+                            })
+                            .DistinctBy(p => p.MatchplayUserId)
+                            .OrderBy(p => p.Name)
+                            .ToList()
+                    };
+                })
+                .OrderBy(t => string.Equals(t.Status, "started", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+                .ThenBy(t => t.StartUtc ?? DateTime.MaxValue)
+                .ToList();
+
+            ViewBag.LinkedPlayerCount = linkedPlayers.Count;
+            ViewBag.TotalPlayerCount = await _db.TimeOutPlayers.CountAsync(cancellationToken);
+
+            return View("TimeOutMatchplay", grouped);
         }
 
         // 2. Serves the JSON array for DataTables AJAX
