@@ -77,23 +77,30 @@ public class HighScoresController : Controller
             .OrderBy(m => m.Name)
             .ToListAsync();
 
+        // Only machines that actually have at least one high score posted
+        ViewBag.ScoredMachines = await _db.HighScores
+            .Select(s => s.MachineName)
+            .Distinct()
+            .OrderBy(name => name)
+            .ToListAsync();
+
         ViewBag.SelectedMachine = machine;
         ViewBag.IsAdmin = IsAdmin();
 
         var query = _db.HighScores.AsQueryable();
+
         if (!string.IsNullOrWhiteSpace(machine))
         {
             query = query.Where(s => s.MachineName == machine);
         }
 
-        // Order by highest score first, then most recent date
         var scores = await query
             .OrderByDescending(s => s.Score)
-            .ThenByDescending(s => s.DateAchieved)
             .ToListAsync();
 
         return View(scores);
     }
+
 
     [HttpPost("create")]
     [ValidateAntiForgeryToken]
@@ -138,12 +145,13 @@ public class HighScoresController : Controller
         var entry = new HighScore
         {
             MachineName = machineName.Trim(),
-            PlayerName = playerName.Trim(),
+            PlayerName = playerName.Trim().ToUpperInvariant(),
             Score = parsedScore,
             DateAchieved = dateAchieved == default ? DateOnly.FromDateTime(DateTime.Now) : dateAchieved,
             PhotoFileName = savedPhotoFileName,
             CreatedAt = DateTime.Now
         };
+
 
         _db.HighScores.Add(entry);
         await _db.SaveChangesAsync();
@@ -223,7 +231,7 @@ public class HighScoresController : Controller
         }
 
         entry.MachineName = machineName.Trim();
-        entry.PlayerName = playerName.Trim();
+        entry.PlayerName = playerName.Trim().ToUpperInvariant();
         entry.Score = parsedScore;
         if (dateAchieved != default)
         {
