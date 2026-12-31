@@ -66,16 +66,16 @@
                         </li>
 
                         <li class="nav-item">
-                            <a class="nav-link text-dark" asp-controller="Ifpa" asp-action="TimeOutMatchplay">Match Play</a>
-                        </li>
-
-
-                        <li class="nav-item">
                             <a class="nav-link" asp-controller="Ifpa" asp-action="TimeOutMatchplay">
                                 Match Play Live/Planned
                             </a>
                         </li>
 
+                        <li class="nav-item">
+                            <a class="nav-link" asp-controller="HighScores" asp-action="Index">
+                                High Scores
+                            </a>
+                        </li>
 
                         <li class="nav-item dropdown">
                             <a class="nav-link dropdown-toggle text-dark"
@@ -87,12 +87,6 @@
                                 More
                             </a>
                             <ul class="dropdown-menu" aria-labelledby="moreMenuDropdown">
-                                <li>
-                                    <a class="dropdown-item" asp-controller="HighScores" asp-action="Index">
-                                        High Scores
-                                    </a>
-                                </li>
-                                <li><hr class="dropdown-divider"></li>
                                 <li>
                                     <a class="dropdown-item"
                                        href="@recipesUrl"
