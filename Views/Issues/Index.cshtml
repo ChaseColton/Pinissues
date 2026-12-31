@@ -12,23 +12,23 @@
     <h2 class="mb-0">Time Out Pinball — Machine Issues</h2>
 
     <div class="d-flex flex-wrap align-items-center gap-2">
-        <a href="#reportIssueCard" class="btn btn-sm btn-primary fw-semibold">+ Report Issue</a>
+        <a href="#reportIssueCard" class="btn btn-sm btn-primary">+ Report Issue</a>
 
         @if (isAdmin)
         {
-            <form asp-action="Lock" method="post" class="d-flex align-items-center gap-2">
+            <form asp-action="Lock" method="post" class="d-flex flex-wrap align-items-center gap-2">
                 @Html.AntiForgeryToken()
                 <span class="badge bg-success">Admin Unlocked</span>
                 <button type="submit" class="btn btn-sm btn-outline-secondary">Lock</button>
-                <a asp-action="DownloadBackup" class="btn btn-sm btn-outline-secondary">Download DB Backup</a>
+                <a asp-action="DownloadFullBackupZip" class="btn btn-sm btn-outline-secondary">Download DB Backup</a>
             </form>
 
             <form asp-action="RestoreBackup" method="post" enctype="multipart/form-data"
                   class="d-flex align-items-center gap-1"
-                  onsubmit="return confirm('Overwrite the live database with this backup file?');">
+                  onsubmit="return confirm('Overwrite the live database (and any included photos) with this backup file?');">
                 @Html.AntiForgeryToken()
-                <input type="file" name="backupFile" accept=".db,.sqlite,.sqlite3" class="form-control form-control-sm" style="max-width: 210px;" required />
-                <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap">Restore DB</button>
+                <input type="file" name="backupFile" accept=".db,.sqlite,.sqlite3,.zip" class="form-control form-control-sm" style="max-width: 220px;" required />
+                <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap">Restore Backup</button>
             </form>
         }
         else
@@ -84,7 +84,7 @@ else
             string borderClass = isOpen ? "border-warning" : "border-success";
             string category = string.IsNullOrWhiteSpace(item.Category) ? "Medium" : item.Category;
             bool isInfo = string.Equals(category, "Information", StringComparison.OrdinalIgnoreCase);
-            string categoryLabel = isInfo ? "Pinformation" : category;
+            string displayCategory = isInfo ? "Pinformation" : category;
             string categoryBadgeClass = category switch
             {
                 "High" => "bg-danger",
@@ -94,17 +94,17 @@ else
                 _ => "bg-secondary"
             };
             string photoUrl = string.IsNullOrWhiteSpace(item.PhotoFileName)
-            ? string.Empty
-            : Url.Action("Photo", "Issues", new { fileName = item.PhotoFileName })!;
+                ? string.Empty
+                : Url.Action("Photo", "Issues", new { fileName = item.PhotoFileName })!;
 
             <div class="col issue-card-col @(isInfo ? "d-none" : "")"
                  data-category="@category.ToLowerInvariant()"
-                 data-search="@($"{item.MachineName} {categoryLabel} {item.Description} {item.ReportedBy}".ToLowerInvariant())">
+                 data-search="@($"{item.MachineName} {displayCategory} {item.Description} {item.ReportedBy}".ToLowerInvariant())">
                 <div class="card h-100 shadow-sm border-start border-4 @borderClass">
                     <div class="card-header bg-transparent d-flex justify-content-between align-items-start gap-2">
                         <h5 class="card-title mb-0 fs-6 fw-bold">@item.MachineName</h5>
                         <div class="d-flex gap-1 flex-shrink-0">
-                            <span class="badge @categoryBadgeClass">@categoryLabel</span>
+                            <span class="badge @categoryBadgeClass">@displayCategory</span>
                             @if (isOpen)
                             {
                                 <span class="badge bg-outline-dark border text-dark">Open</span>
@@ -170,7 +170,6 @@ else
                                     @Html.AntiForgeryToken()
                                     <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
                                 </form>
-
                             </div>
                         }
                     </div>
@@ -274,7 +273,6 @@ else
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                     <div class="modal-body">
-
                         <div class="mb-3">
                             <label for="editMachineName" class="form-label">Machine</label>
                             <input type="text"
@@ -345,8 +343,25 @@ else
 
 @section Scripts {
     <script>
-        $(function () {
-            $('#machineSelect').on('change', function () {
+        $(function() {
+            function setButtonLoading($btn, label) {
+                if (!$btn.data('original-html')) {
+                    $btn.data('original-html', $btn.html());
+                }
+                $btn.prop('disabled', true).html(
+                    `<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>${label}`
+                );
+            }
+
+            function resetButtonLoading($btn) {
+                const original = $btn.data('original-html');
+                $btn.prop('disabled', false);
+                if (original) {
+                    $btn.html(original);
+                }
+            }
+
+            $('#machineSelect').on('change', function() {
                 const isOther = $(this).val() === '__OTHER__';
                 const $custom = $('#customMachineInput');
 
@@ -359,11 +374,74 @@ else
                 }
             });
 
+            async function compressImageFile(file, maxDimension = 1280, quality = 0.8) {
+                if (!file || !file.type.startsWith('image/') || file.type === 'image/gif') {
+                    return file;
+                }
+
+                const bitmap = await createImageBitmap(file);
+                const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
+
+                if (scale === 1 && file.size <= 350 * 1024) {
+                    bitmap.close();
+                    return file;
+                }
+
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.round(bitmap.width * scale);
+                canvas.height = Math.round(bitmap.height * scale);
+
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+                bitmap.close();
+
+                const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
+                if (!blob || blob.size >= file.size) {
+                    return file;
+                }
+
+                const baseName = file.name.replace(/\.[^.]+$/, '');
+                return new File([blob], `${baseName}.jpg`, {
+                    type: 'image/jpeg',
+                    lastModified: Date.now()
+                });
+            }
+
+            $('#photoInput, #editPhotoInput').on('change', async function() {
+                const input = this;
+                const originalFile = input.files && input.files[0];
+                if (!originalFile) return;
+
+                const $form = $(input).closest('form');
+                const $submitBtn = $form.find('button[type="submit"]');
+
+                setButtonLoading($submitBtn, 'Optimizing photo...');
+
+                try {
+                    const compressed = await compressImageFile(originalFile, 1280, 0.8);
+                    const dt = new DataTransfer();
+                    dt.items.add(compressed);
+                    input.files = dt.files;
+                } catch (err) {
+                    console.warn('Photo compression skipped:', err);
+                } finally {
+                    resetButtonLoading($submitBtn);
+                }
+            });
+
+            $('#reportIssueForm, #editIssueForm').on('submit', function() {
+                if (this.checkValidity && !this.checkValidity()) {
+                    return;
+                }
+                const $submitBtn = $(this).find('button[type="submit"]');
+                setButtonLoading($submitBtn, 'Saving...');
+            });
+
             function applyCardFilters() {
                 const term = $('#issueCardFilter').val().toLowerCase().trim();
                 const showInfo = $('#showInfoToggle').is(':checked');
 
-                $('.issue-card-col').each(function () {
+                $('.issue-card-col').each(function() {
                     const text = ($(this).data('search') || '').toString();
                     const category = ($(this).data('category') || '').toString();
 
@@ -379,7 +457,7 @@ else
 
             const editBaseUrl = '@Url.Action("Edit", "Issues", new { id = 0 })'.replace('/0', '');
 
-            $(document).on('click', '.edit-issue-btn', function () {
+            $(document).on('click', '.edit-issue-btn', function() {
                 const $btn = $(this);
                 const id = $btn.data('id');
                 const photoUrl = ($btn.data('photo') || '').toString();

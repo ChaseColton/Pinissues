@@ -1,4 +1,5 @@
-﻿using System.Security.Cryptography;
+﻿using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
@@ -36,12 +37,12 @@ public class IssuesController : Controller
     private static string GetDataDirectory()
     {
         string? azureHome = Environment.GetEnvironmentVariable("HOME");
-        string baseDir = !string.IsNullOrWhiteSpace(azureHome)
+        string dataDir = !string.IsNullOrWhiteSpace(azureHome)
             ? Path.Combine(azureHome, "data")
             : Path.Combine(Directory.GetCurrentDirectory(), "App_Data");
 
-        Directory.CreateDirectory(baseDir);
-        return baseDir;
+        Directory.CreateDirectory(dataDir);
+        return dataDir;
     }
 
     private static string GetUploadsDirectory()
@@ -81,6 +82,7 @@ public class IssuesController : Controller
     }
 
     [HttpGet("photo/{fileName}")]
+    [ResponseCache(Duration = 86400, Location = ResponseCacheLocation.Any)]
     public IActionResult Photo(string fileName)
     {
         string safeName = Path.GetFileName(fileName);
@@ -354,26 +356,73 @@ public class IssuesController : Controller
         return RedirectToAction(nameof(Index));
     }
 
-    [HttpGet("backup")]
-    public async Task<IActionResult> DownloadBackup()
+    //[HttpGet("backup")]
+    //public async Task<IActionResult> DownloadBackup()
+    //{
+    //    if (!IsAdmin())
+    //    {
+    //        return Forbid();
+    //    }
+
+    //    string dbPath = Path.Combine(GetDataDirectory(), "pinissues.db");
+    //    if (!System.IO.File.Exists(dbPath))
+    //    {
+    //        return NotFound();
+    //    }
+
+    //    await _db.Database.ExecuteSqlRawAsync("PRAGMA wal_checkpoint(TRUNCATE);");
+
+    //    byte[] bytes = await System.IO.File.ReadAllBytesAsync(dbPath);
+    //    string fileName = $"pinissues-backup-{DateTime.Now:yyyyMMdd-HHmm}.db";
+    //    return File(bytes, "application/x-sqlite3", fileName);
+    //}
+
+    [HttpGet("backup-zip")]
+    public async Task<IActionResult> DownloadFullBackupZip()
     {
         if (!IsAdmin())
         {
             return Forbid();
         }
 
-        string dbPath = Path.Combine(GetDataDirectory(), "pinissues.db");
+        string dataDir = GetDataDirectory();
+        string dbPath = Path.Combine(dataDir, "pinissues.db");
+        string uploadsDir = GetUploadsDirectory();
+
         if (!System.IO.File.Exists(dbPath))
         {
             return NotFound();
         }
 
-        // Flush any pending WAL transactions into pinissues.db so the downloaded file is 100% up to date
         await _db.Database.ExecuteSqlRawAsync("PRAGMA wal_checkpoint(TRUNCATE);");
 
-        byte[] bytes = await System.IO.File.ReadAllBytesAsync(dbPath);
-        string fileName = $"pinissues-backup-{DateTime.Now:yyyyMMdd-HHmm}.db";
-        return File(bytes, "application/x-sqlite3", fileName);
+        string tempZipPath = Path.Combine(Path.GetTempPath(), $"pinissues-full-{Guid.NewGuid():N}.zip");
+        try
+        {
+            using (var archive = ZipFile.Open(tempZipPath, ZipArchiveMode.Create))
+            {
+                archive.CreateEntryFromFile(dbPath, "pinissues.db");
+
+                if (Directory.Exists(uploadsDir))
+                {
+                    foreach (string file in Directory.GetFiles(uploadsDir))
+                    {
+                        archive.CreateEntryFromFile(file, $"uploads/{Path.GetFileName(file)}");
+                    }
+                }
+            }
+
+            byte[] zipBytes = await System.IO.File.ReadAllBytesAsync(tempZipPath);
+            string fileName = $"pinissues-full-backup-{DateTime.Now:yyyyMMdd-HHmm}.zip";
+            return File(zipBytes, "application/zip", fileName);
+        }
+        finally
+        {
+            if (System.IO.File.Exists(tempZipPath))
+            {
+                System.IO.File.Delete(tempZipPath);
+            }
+        }
     }
 
     [HttpPost("restore")]
@@ -387,53 +436,108 @@ public class IssuesController : Controller
 
         if (backupFile is null || backupFile.Length == 0)
         {
-            TempData["PinError"] = "Please select a valid SQLite backup file.";
+            TempData["PinError"] = "Please select a valid .db or .zip backup file.";
             return RedirectToAction(nameof(Index));
         }
 
-        string dbPath = Path.Combine(GetDataDirectory(), "pinissues.db");
-        string tempUploadPath = Path.Combine(Path.GetTempPath(), $"pinissues_restore_{Guid.NewGuid():N}.db");
-        string safetyBackupPath = $"{dbPath}.pre-restore.bak";
+        string dataDir = GetDataDirectory();
+        string uploadsDir = GetUploadsDirectory();
+        string dbPath = Path.Combine(dataDir, "pinissues.db");
+
+        string tempDir = Path.Combine(Path.GetTempPath(), $"pinissues_restore_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
 
         try
         {
-            await using (var stream = new FileStream(tempUploadPath, FileMode.Create))
+            string ext = Path.GetExtension(backupFile.FileName).ToLowerInvariant();
+            string candidateDbPath;
+            string? extractedUploadsDir = null;
+
+            if (ext == ".zip")
             {
-                await backupFile.CopyToAsync(stream);
+                string tempZipPath = Path.Combine(tempDir, "upload.zip");
+                await using (var zipStream = new FileStream(tempZipPath, FileMode.Create))
+                {
+                    await backupFile.CopyToAsync(zipStream);
+                }
+
+                string extractDir = Path.Combine(tempDir, "extracted");
+                ZipFile.ExtractToDirectory(tempZipPath, extractDir);
+
+                candidateDbPath = Path.Combine(extractDir, "pinissues.db");
+                if (!System.IO.File.Exists(candidateDbPath))
+                {
+                    candidateDbPath = Directory.GetFiles(extractDir, "*.db", SearchOption.AllDirectories)
+                        .FirstOrDefault() ?? string.Empty;
+                }
+
+                if (string.IsNullOrEmpty(candidateDbPath) || !System.IO.File.Exists(candidateDbPath))
+                {
+                    TempData["PinError"] = "Invalid ZIP backup: no SQLite .db file found inside the archive.";
+                    return RedirectToAction(nameof(Index));
+                }
+
+                string candidateUploads = Path.Combine(extractDir, "uploads");
+                if (Directory.Exists(candidateUploads))
+                {
+                    extractedUploadsDir = candidateUploads;
+                }
+            }
+            else
+            {
+                candidateDbPath = Path.Combine(tempDir, "upload.db");
+                await using var dbStream = new FileStream(candidateDbPath, FileMode.Create);
+                await backupFile.CopyToAsync(dbStream);
             }
 
-            // Verify the uploaded file starts with the 16-byte SQLite3 magic header
+            // Verify the SQLite3 16-byte magic header
             var header = new byte[16];
-            await using (var checkStream = new FileStream(tempUploadPath, FileMode.Open, FileAccess.Read))
+            await using (var checkStream = new FileStream(candidateDbPath, FileMode.Open, FileAccess.Read))
             {
                 if (await checkStream.ReadAsync(header) < 16 ||
-                    Encoding.ASCII.GetString(header) != "SQLite format 3 ")
+                    Encoding.ASCII.GetString(header) != "SQLite format 3\0")
                 {
                     TempData["PinError"] = "Invalid file: the uploaded file is not a valid SQLite 3 database.";
                     return RedirectToAction(nameof(Index));
                 }
             }
 
-            // Release all open SQLite file locks before swapping files
+            // Release all SQLite locks before swapping files
             await _db.DisposeAsync();
             SqliteConnection.ClearAllPools();
 
-            // Keep a local safety copy of the current DB just in case
             if (System.IO.File.Exists(dbPath))
             {
-                System.IO.File.Copy(dbPath, safetyBackupPath, overwrite: true);
+                System.IO.File.Copy(dbPath, $"{dbPath}.pre-restore.bak", overwrite: true);
             }
 
-            // Remove stale WAL/SHM sidecar files so SQLite does not replay old transactions onto the restored DB
             string walPath = dbPath + "-wal";
             string shmPath = dbPath + "-shm";
             if (System.IO.File.Exists(walPath)) System.IO.File.Delete(walPath);
             if (System.IO.File.Exists(shmPath)) System.IO.File.Delete(shmPath);
 
-            // Overwrite the active database with the uploaded backup
-            System.IO.File.Copy(tempUploadPath, dbPath, overwrite: true);
+            System.IO.File.Copy(candidateDbPath, dbPath, overwrite: true);
 
-            TempData["BackupSuccess"] = "Database backup restored successfully.";
+            int restoredPhotosCount = 0;
+            if (!string.IsNullOrEmpty(extractedUploadsDir))
+            {
+                foreach (string srcFile in Directory.GetFiles(extractedUploadsDir))
+                {
+                    string safeName = Path.GetFileName(srcFile);
+                    if (!AllowedImageExtensions.Contains(Path.GetExtension(safeName)))
+                    {
+                        continue;
+                    }
+
+                    string destFile = Path.Combine(uploadsDir, safeName);
+                    System.IO.File.Copy(srcFile, destFile, overwrite: true);
+                    restoredPhotosCount++;
+                }
+            }
+
+            TempData["BackupSuccess"] = extractedUploadsDir is not null
+                ? $"Full backup restored successfully (database + {restoredPhotosCount} photo(s))."
+                : "Database backup restored successfully.";
         }
         catch (Exception ex)
         {
@@ -441,9 +545,9 @@ public class IssuesController : Controller
         }
         finally
         {
-            if (System.IO.File.Exists(tempUploadPath))
+            if (Directory.Exists(tempDir))
             {
-                System.IO.File.Delete(tempUploadPath);
+                Directory.Delete(tempDir, recursive: true);
             }
         }
 
