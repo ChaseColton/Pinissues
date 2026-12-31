@@ -13,4 +13,6 @@ public class AppDbContext : DbContext
 
     public DbSet<HighScore> HighScores => Set<HighScore>();
 
+    public DbSet<TimeOutPlayer> TimeOutPlayers => Set<TimeOutPlayer>();
+
 }

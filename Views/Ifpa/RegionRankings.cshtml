@@ -1,9 +1,46 @@
-﻿@{
+﻿@using System.Text.Json
+@using Pinissues.Models
+
+@{
     ViewData["Title"] = "Region Rankings";
     var currentYear = DateTime.UtcNow.Year;
+    bool isAdmin = ViewBag.IsAdmin == true;
+    var timeOutPlayers = ViewBag.TimeOutPlayers as List<TimeOutPlayer> ?? new List<TimeOutPlayer>();
+
+    var timeOutPlayerJson = JsonSerializer.Serialize(
+        timeOutPlayers.Select(p => new
+        {
+            name = p.Name.Trim().ToLowerInvariant(),
+            ifpaId = p.IfpaId
+        })
+    );
 }
 
-<h2>Iowa Rankings</h2>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h2 class="mb-0">Iowa Rankings</h2>
+
+    @if (isAdmin)
+    {
+        <form asp-controller="Ifpa" asp-action="Lock" method="post" class="d-flex align-items-center gap-2">
+            @Html.AntiForgeryToken()
+            <span class="badge bg-success">Admin Unlocked</span>
+            <button type="submit" class="btn btn-sm btn-outline-secondary">Lock</button>
+        </form>
+    }
+    else
+    {
+        <form asp-controller="Ifpa" asp-action="Unlock" method="post" class="input-group input-group-sm" style="max-width: 230px;">
+            @Html.AntiForgeryToken()
+            <input type="password" name="pin" class="form-control" placeholder="Admin PIN" required />
+            <button type="submit" class="btn btn-outline-secondary">Unlock</button>
+        </form>
+    }
+</div>
+
+@if (TempData["PinError"] != null)
+{
+    <div class="alert alert-danger py-2" role="alert">@TempData["PinError"]</div>
+}
 
 <div id="errorAlert" class="alert alert-warning d-none" role="alert"></div>
 
@@ -13,7 +50,7 @@
         <label class="btn btn-outline-primary" for="filterAll">Full List</label>
 
         <input type="radio" class="btn-check" name="listFilter" id="filterCustom" value="custom" autocomplete="off" checked>
-        <label class="btn btn-outline-primary" for="filterCustom">Time Out List</label>
+        <label class="btn btn-outline-primary" for="filterCustom">Time Out List (@timeOutPlayers.Count)</label>
     </div>
 
     <div class="input-group" style="max-width: 220px;">
@@ -36,24 +73,66 @@
     </thead>
 </table>
 
+@if (isAdmin)
+{
+    <div class="card border-info mt-4 mb-4">
+        <div class="card-header bg-info bg-opacity-10 d-flex justify-content-between align-items-center">
+            <strong>Manage Time Out Players (Admin)</strong>
+            <span class="badge bg-secondary">@timeOutPlayers.Count players</span>
+        </div>
+        <div class="card-body">
+            <form asp-controller="Ifpa" asp-action="AddPlayer" method="post" class="row g-2 mb-3">
+                @Html.AntiForgeryToken()
+                <div class="col-md-5">
+                    <input type="text" name="name" class="form-control form-control-sm" placeholder="Player name" maxlength="100" required />
+                </div>
+                <div class="col-md-3">
+                    <input type="number" name="ifpaId" class="form-control form-control-sm" placeholder="IFPA ID (optional)" min="1" />
+                </div>
+                <div class="col-md-2 d-grid">
+                    <button type="submit" class="btn btn-sm btn-primary">Add Player</button>
+                </div>
+            </form>
+
+            @if (!timeOutPlayers.Any())
+            {
+                <p class="text-muted small mb-0">No Time Out players added yet.</p>
+            }
+            else
+            {
+                <div class="d-flex flex-wrap gap-2">
+                    @foreach (var p in timeOutPlayers)
+                    {
+                        <form asp-controller="Ifpa" asp-action="DeletePlayer" asp-route-id="@p.Id" method="post" class="d-inline" onsubmit="return confirm('Remove @p.Name from Time Out players?');">
+                            @Html.AntiForgeryToken()
+                            <span class="badge bg-light text-dark border d-inline-flex align-items-center gap-2 py-2 px-2">
+                                <span>
+                                    @p.Name
+                                    @if (p.IfpaId.HasValue)
+                                    {
+                                        <span class="text-muted">(#@p.IfpaId)</span>
+                                    }
+                                </span>
+                                <button type="submit" class="btn-close" style="font-size: 0.65rem;" aria-label="Remove @p.Name"></button>
+                            </span>
+                        </form>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+}
+
 @section Scripts {
     <script>
-        $(function () {
-            const customPlayers = [
-                "Chase Colton",
-                "Matt Abbott",
-                "Jeremy Mobley",
-                "Paul Brockman",
-                "Layne Ristau",
-                "Trevor Blunk",
-                "Noah White",
-                "Keegan White",
-                "Leo White",
-                "Grover Haggas",
-                "Tom Haggas",
-                "Jolene Praska",
-                "David Praska"
-            ].map(name => name.toLowerCase().trim());
+        $(function() {
+            const timeOutPlayers = @Html.Raw(timeOutPlayerJson);
+            const customNames = new Set(timeOutPlayers.map(p => p.name));
+            const customIds = new Set(
+                timeOutPlayers
+                    .filter(p => p.ifpaId !== null && p.ifpaId !== undefined)
+                    .map(p => Number(p.ifpaId))
+            );
 
             // Default to the Time Out List
             let activeFilter = 'custom';
@@ -61,14 +140,20 @@
             const playerCardBaseUrl = '@Url.Action("PlayerCard", "Ifpa", new { playerId = 0 })'.replace(/\/0$/, '');
             const playerDetailsBaseUrl = '@Url.Action("Player", "Ifpa", new { playerId = 0 })'.replace(/\/0$/, '');
 
-            $.fn.dataTable.ext.search.push(function (settings, data) {
+            $.fn.dataTable.ext.search.push(function(settings, data, dataIndex) {
                 if (settings.nTable.id !== 'regionTable' || activeFilter === 'all') {
+                    return true;
+                }
+
+                const rowData = settings.aoData[dataIndex]?._aData || {};
+                const rowId = rowData.player_id != null ? Number(rowData.player_id) : null;
+                if (rowId !== null && customIds.has(rowId)) {
                     return true;
                 }
 
                 // Player is at column index 1
                 const playerName = (data[1] || '').toLowerCase().trim();
-                return customPlayers.includes(playerName);
+                return customNames.has(playerName);
             });
 
             const table = $('#regionTable').DataTable({
@@ -76,17 +161,17 @@
                 lengthMenu: [[25, 50, 100, -1], [25, 50, 100, "All"]],
                 ajax: {
                     url: '@Url.Action("GetRegionRankingsData", "Ifpa")',
-                    dataSrc: function (json) {
+                    dataSrc: function(json) {
                         $('#errorAlert').addClass('d-none').text('');
                         return json;
                     },
-                    data: function (d) {
+                    data: function(d) {
                         const enteredYear = $('#yearInput').val().trim();
                         if (enteredYear) {
                             d.year = enteredYear;
                         }
                     },
-                    error: function (xhr) {
+                    error: function(xhr) {
                         console.error("Ajax error:", xhr.responseText);
 
                         const errorMessage = xhr.responseJSON?.message
@@ -101,7 +186,7 @@
                     {
                         data: 'player_name',
                         defaultContent: '',
-                        render: function (data, type, row) {
+                        render: function(data, type, row) {
                             if (type === 'display' && data && row.player_id) {
                                 const enteredYear = $('#yearInput').val().trim();
                                 const query = enteredYear ? `?year=${encodeURIComponent(enteredYear)}` : '';
@@ -113,7 +198,7 @@
                     {
                         data: 'wppr_points',
                         defaultContent: '0.00',
-                        render: function (data, type) {
+                        render: function(data, type) {
                             if (type === 'display' && data != null) {
                                 return parseFloat(data).toFixed(2);
                             }
@@ -123,7 +208,7 @@
                     {
                         data: 'event_count',
                         defaultContent: '0',
-                        render: function (data, type, row) {
+                        render: function(data, type, row) {
                             if (type === 'display' && data != null && row.player_id) {
                                 const enteredYear = $('#yearInput').val().trim();
                                 const query = enteredYear ? `?year=${encodeURIComponent(enteredYear)}` : '';
@@ -138,7 +223,7 @@
                 order: [[0, 'asc']]
             });
 
-            $('input[name="listFilter"]').on('change', function () {
+            $('input[name="listFilter"]').on('change', function() {
                 activeFilter = this.value;
 
                 // City is at column index 5
@@ -147,11 +232,11 @@
                 table.draw();
             });
 
-            $('#loadYearBtn').on('click', function () {
+            $('#loadYearBtn').on('click', function() {
                 table.ajax.reload();
             });
 
-            $('#yearInput').on('keypress', function (e) {
+            $('#yearInput').on('keypress', function(e) {
                 if (e.which === 13) {
                     e.preventDefault();
                     table.ajax.reload();

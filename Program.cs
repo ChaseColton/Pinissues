@@ -96,8 +96,33 @@ using (var scope = app.Services.CreateScope())
     );
     """);
 
+    db.Database.ExecuteSqlRaw(@"
+    CREATE TABLE IF NOT EXISTS TimeOutPlayers (
+        Id INTEGER PRIMARY KEY AUTOINCREMENT,
+        Name TEXT NOT NULL,
+        IfpaId INTEGER NULL
+    );");
 
+    if (!db.TimeOutPlayers.Any())
+    {
+        var defaultPlayers = new[]
+        {
+            "Chase Colton",
+            "Matt Abbott",
+            "Jeremy Mobley",
+            "Paul Brockman",
+            "Layne Ristau",
+            "Trevor Blunk",
+            "Noah White",
+            "Keegan White",
+            "Leo White"
+        };
 
+        db.TimeOutPlayers.AddRange(
+            defaultPlayers.Select(name => new TimeOutPlayer { Name = name })
+        );
+        db.SaveChanges();
+    }
 
     if (!db.Machines.Any())
     {

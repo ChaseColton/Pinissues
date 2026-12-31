@@ -1,4 +1,8 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using System.Security.Cryptography;
+using System.Text;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Pinissues.Data;
 using Pinissues.Models;
 using Pinissues.Services;
 
@@ -11,24 +15,130 @@ namespace Pinissues.Controllers
         private readonly IfpaService _ifpaCurrent;
         private readonly IfpaPlayerCardService _ifpaPlayerCard;
         private readonly MatchplayService _matchplay;
+        private readonly AppDbContext _db;
+        private readonly IConfiguration _config;
+
+        private const string AdminSessionKey = "IssuesAdminUnlocked";
 
         public IfpaController(
             IfpaService ifpa,
             IfpaService ifpaCurrent,
             IfpaPlayerCardService ifpaPlayerCard,
-            MatchplayService matchplay)
+            MatchplayService matchplay,
+            AppDbContext db,
+            IConfiguration config)
         {
             _ifpa = ifpa;
             _ifpaCurrent = ifpaCurrent;
             _ifpaPlayerCard = ifpaPlayerCard;
             _matchplay = matchplay;
+            _db = db;
+            _config = config;
         }
+
+        private bool IsAdmin() => HttpContext.Session.GetString(AdminSessionKey) == "true";
 
         // 1. Serves the HTML page (e.g., /api/ifpa/region-rankings)
         [HttpGet("region-rankings")]
-        public IActionResult RegionRankings()
+        public async Task<IActionResult> RegionRankings()
         {
+            ViewBag.IsAdmin = IsAdmin();
+            ViewBag.TimeOutPlayers = await _db.TimeOutPlayers
+                .OrderBy(p => p.Name)
+                .ToListAsync();
+
             return View("RegionRankings");
+        }
+
+        // Optional JSON feed for highlighting/filtering Time Out players in the DataTable
+        [HttpGet("timeout-players-data")]
+        public async Task<IActionResult> GetTimeOutPlayersData()
+        {
+            var players = await _db.TimeOutPlayers
+                .OrderBy(p => p.Name)
+                .Select(p => new { p.Id, p.Name, p.IfpaId })
+                .ToListAsync();
+
+            return Ok(players);
+        }
+
+        [HttpPost("unlock")]
+        [ValidateAntiForgeryToken]
+        public IActionResult Unlock(string pin)
+        {
+            string expectedPin = _config["Issues:AdminPin"] ?? string.Empty;
+
+            if (!string.IsNullOrEmpty(expectedPin) && !string.IsNullOrEmpty(pin))
+            {
+                byte[] expectedBytes = Encoding.UTF8.GetBytes(expectedPin);
+                byte[] actualBytes = Encoding.UTF8.GetBytes(pin.Trim());
+
+                if (expectedBytes.Length == actualBytes.Length &&
+                    CryptographicOperations.FixedTimeEquals(expectedBytes, actualBytes))
+                {
+                    HttpContext.Session.SetString(AdminSessionKey, "true");
+                    return RedirectToAction(nameof(RegionRankings));
+                }
+            }
+
+            TempData["PinError"] = "Invalid Admin PIN.";
+            return RedirectToAction(nameof(RegionRankings));
+        }
+
+        [HttpPost("lock")]
+        [ValidateAntiForgeryToken]
+        public IActionResult Lock()
+        {
+            HttpContext.Session.Remove(AdminSessionKey);
+            return RedirectToAction(nameof(RegionRankings));
+        }
+
+        [HttpPost("players/add")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AddPlayer(string name, int? ifpaId)
+        {
+            if (!IsAdmin())
+            {
+                return Forbid();
+            }
+
+            string trimmed = (name ?? string.Empty).Trim();
+            if (!string.IsNullOrWhiteSpace(trimmed))
+            {
+                bool exists = await _db.TimeOutPlayers
+                    .AnyAsync(p => p.Name.ToLower() == trimmed.ToLower());
+
+                if (!exists)
+                {
+                    _db.TimeOutPlayers.Add(new TimeOutPlayer
+                    {
+                        Name = trimmed,
+                        IfpaId = ifpaId
+                    });
+                    await _db.SaveChangesAsync();
+                }
+            }
+
+            return RedirectToAction(nameof(RegionRankings));
+        }
+
+        [HttpPost("players/delete/{id:int}")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeletePlayer(int id)
+        {
+            if (!IsAdmin())
+            {
+                return Forbid();
+            }
+
+            var player = await _db.TimeOutPlayers.FindAsync(id);
+            if (player is not null)
+            {
+                _db.TimeOutPlayers.Remove(player);
+                await _db.SaveChangesAsync();
+            }
+
+            return RedirectToAction(nameof(RegionRankings));
         }
 
         // 2. Serves the JSON array for DataTables AJAX
@@ -188,7 +298,6 @@ namespace Pinissues.Controllers
 
             return View("MatchplayTournament", results);
         }
-
 
         [HttpGet("upcoming-tournaments")]
         public IActionResult UpcomingTournaments()
